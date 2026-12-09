@@ -87,7 +87,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
-          name: Board-Games-v1.10.0
+          name: Board-Games-v1.11.0
           path: generated-app/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
