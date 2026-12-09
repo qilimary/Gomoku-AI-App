@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""棋牌三合一 v1.10.0 —— 两文件构建版，完整源码都在此文件中。
+"""棋牌三合一 v1.11.0 —— 两文件构建版，完整源码都在此文件中。
 
 上传方式：
   1. build.yml -> .github/workflows/build.yml
@@ -67,8 +67,8 @@ android {
         applicationId "com.gomoku.app"
         minSdk 26
         targetSdk 34
-        versionCode 12
-        versionName "1.10.0"
+        versionCode 13
+        versionName "1.11.0"
     }
 
     compileOptions {
@@ -483,23 +483,25 @@ java com.sun.tools.javac.Main -encoding UTF-8 -d .test-build \
   app/src/main/java/com/gomoku/app/BoardEngine.java \
   app/src/main/java/com/gomoku/app/PokerGame.java \
   tests/com/gomoku/app/AiRegression.java \
-  tests/com/gomoku/app/UpgradeRegression.java
+  tests/com/gomoku/app/UpgradeRegression.java \
+  tests/com/gomoku/app/TacticsRegression.java
 java -Xmx512m -cp .test-build com.gomoku.app.AiRegression
 
 java -Xmx512m -cp .test-build com.gomoku.app.UpgradeRegression
+java -Xmx512m -cp .test-build com.gomoku.app.TacticsRegression
 '''
 
 # ==================== README.md ====================
-FILES['README.md'] = r'''# 棋牌三合一 v1.10.0
+FILES['README.md'] = r'''# 棋牌三合一 v1.11.0
 
-离线五子棋、中国象棋和斗地主；最低 Android 8.0（API 26）。版本号 12。
+离线五子棋、中国象棋和斗地主；最低 Android 8.0（API 26）。版本号 13。
 
 ## 只需上传两个文件
 
 1. `build.yml` 替换仓库的 `.github/workflows/build.yml`。
 2. `build_project.py` 放仓库根目录。
 
-提交到 main/master 或在 Actions 手动运行 Build Android APK。构建后在该次运行的 Artifacts 中下载 `Board-Games-v1.10.0`，解压后获得 APK。
+提交到 main/master 或在 Actions 手动运行 Build Android APK。构建后在该次运行的 Artifacts 中下载 `Board-Games-v1.11.0`，解压后获得 APK。
 
 构建脚本内含全部 Java 源码、测试、Gradle 配置和 Wrapper；在构建时才生成工程目录，不需要逐个上传源码。保留仓库现有的 `棋牌三合一.png` 即可沿用原图标；没有图片时使用内置矢量图标，两份文件也能独立构建。
 
@@ -518,22 +520,69 @@ bash scripts/test_ai.sh
 
 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。Android Studio 也可直接打开生成的目录。后续编辑请修改 `build_project.py` 中对应的明文文件段，再重新生成；生成目录里的临时修改不会反向写回脚本。
 
-## 本次更新
+## 1.11.0 更新
 
-- 透视上限 26 秒；普通 1.2 秒、困难 6 秒、大师 25 秒保持不变。
-- 切后台暂停搜索和计时，回来延续同一次搜索。若进程被系统终止，保留的扑克牌状态与剩余预算可用于重新计算，但无法恢复已消失的内存搜索栈。
-- 提示优先同牌型最小能压住的主牌，再优化带牌；可一手出完时优先获胜。
-- 困难、大师、透视考虑下一次人类队友常见的接牌、让牌选择，减少依赖精准猜牌的牺牲配合。敌方仍按最强应对。
-- 五子棋缓存棋型、活三与局面评估，排除禁手带来的虚假威胁评分。
-- 象棋缓存静态评估、按需稳定排序，保留原搜索深度、候选和将军/回吃延伸。
-- 扑克牌复用手牌评分，修复缓存键混淆不同手牌与桌面的问题，并限制缓存对象数量。
-- 继续保留上一版的大牌保留策略、规则修正，以及只在右上角和左下角绘制半圆的牌桌背景。
-
-详细证据和限制见 `OPTIMIZATION_REPORT.md`；它也内嵌于构建脚本中。
+- 五子棋识别同一直线上有不同成五点的双四。静止搜索看到对手下一步能成五时，继续检查唯一防点。空盘执黑直接天元，能造合法活四且对手不能立即取胜时直接走胜着。
+- 中国象棋修正将帅的保护范围。静止搜索到常规深度上限时，遇将军继续找合法解将。底线兵卒的估值考虑其已经失去向前移动的能力。
+- 斗地主四档均可识别拿到牌权后两手出完的确定胜线。普通、困难、大师基于本人手牌、已出牌及剩余张数推断，透视档使用全场手牌。低点数纯炸弹可以正确压四带二和四带两对。
+- 人机悔棋回到玩家的回合，中断立即生效，棋类存档独立恢复。扑克牌桌减少重绘，无人叫分后的重新发牌期间锁定叫分。
+- 搜索深度和各档时间配置沿用上一版。测试脚本新增战术及残局回归，详细结果见 `OPTIMIZATION_REPORT.md`。
 '''
 
 # ==================== OPTIMIZATION_REPORT.md ====================
-FILES['OPTIMIZATION_REPORT.md'] = r'''# v1.10.0 优化与验证记录
+FILES['OPTIMIZATION_REPORT.md'] = r'''# v1.11.0 优化与验证记录
+
+基线为 `b497eace8eb1306b1ad0655976433dfe3c709c48`，版本为 1.10.0（12）。新版为 1.11.0（13）。
+
+## 在实战中能观察到的差别
+
+| 游戏 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 五子棋 | 搜索到静止深度上限时，对手活四两头可赢仍然按一般局面估分。同方向的两个独立冲四只算一次 | 即使在这层也识别必败、必堵，己方当手能五连仍优先。双方同样检测双三双四，活四的两个端点和完成同一个长连的重叠窗口均不会误算成双四 |
+| 中国象棋 | 将帅能把同列远处的车误当成受保护，相邻的子也可能重复计数。在静止深度边界，被将时可能停在静态估分 | 飞将攻击只指向敌方将帅。用合法解将后的局面评估战术，空步分支不会借用真实棋史凑出三次重复。兵卒抵达底线后不再继续获得推进奖励 |
+| 斗地主 | 某些局面会机械让队友走，四带牌的应手生成还会删掉小点数纯炸弹 | 能确认两手出完时主动接管。困难和大师仍会模拟暗牌，透视档会比较让牌和接牌。牌型规则、提示和 AI 均保留合法小炸弹 |
+
+五子棋只要己方能形成合法的两端活四且对手没有当手胜点，就可以直接走出。否则继续原有连续冲四搜索和迭代加深。
+
+象棋固定残局为红帅在 (9,4)、黑将在 (0,3)、黑车在 (9,5)，轮红走。旧版在静止深度边界打出 −809 分。新版看到帅可以直接吃掉无根车，返回 0 分。分值来自这一个搜索节点。
+
+斗地主固定残局为农民 0 手持 3、4，农民 1 手持 7、7、8、8，地主 2 手持 K、A、2。农民 0 刚出对 5，轮农民 1。旧版四档均不出。新版四档均出对 7，另一对留在手中。独立穷举分别判定两条路线为地主胜、农民胜。测试中向非透视档传入的全场手牌为 null。给定公开弃牌，所有未知牌里都凑不出对子、炸弹或火箭。
+
+## 性能与资源
+
+Linux 和 JDK 17，同一逻辑 CPU 依序运行旧、新、新、旧四个独立进程。每进程棋类各跑 8 轮、扑克牌型生成各跑 10 轮，均剔除前 3 轮预热。下表取剩余样本的合并中位数。两种棋分别使用仓库原有基准里的一个固定局面，两版最终落点相同。
+
+| 测项 | 1.10.0 | 1.11.0 |
+| --- | ---: | ---: |
+| 五子棋深度 4 | 390.9 ms | 330.5 ms |
+| 中国象棋深度 4 | 187.6 ms | 151.4 ms |
+| 96 手牌重复 10 遍生成斗地主首出候选 | 56.5 ms | 49.5 ms |
+
+扑克牌型生成的每一轮两版均得到 71,430 个候选。此项只计候选生成，不含后续整步搜索。单局面的棋类测时也不能外推为所有局面的用时或整局胜率。透视等困难局面仍可能用满时间预算。
+
+五子棋将棋型分数、活三和冲四信息合并到棋型缓存。确认唯一防点后只继续这条分支。象棋在同一次遍历中收集攻击图、子数和将帅位置，同时减少试走合法着时重复挪子。两套大置换表和静态评估表按游戏在搜索线程首次使用时分配；单个界面引擎少分配约 10.6 MiB 原始数组，这个数按数组容量计算，不含对象头，也不是安卓进程内存实测。斗地主复用简单牌型已有的判定、用点数计数编码去重，并避免花色等价的重复带牌。
+
+## 界面与验证
+
+- 人机胜负局悔棋回到玩家回合。中断不再依赖尚未启动的后台任务回调；迟到的任务结果作废。一份棋谱损坏时，另一份仍可恢复。五子棋无合法点时判和。
+- 斗地主第三家也不叫后，在重新发牌前不能追加第四次叫分。倒计时显示、牌型提示和牌背绘制减少了重复刷新与分配。
+- 原有两套 JVM 回归与新增 `TacticsRegression` 可通过 `bash scripts/test_ai.sh` 运行。新增用例包含双方四方向的禁手、战术搜索边界、攻击图、象棋开局三层 79,666 个叶节点、纯炸弹应答和 280 个带桌面单张的斗地主短残局。280 个残局两版均与独立完整 minimax 的胜负结果一致。
+- 在 Android 14 的 Robolectric 环境另测六项界面状态用例，覆盖双向存档隔离、人类获胜后悔棋、两种棋的搜索中断、旧结果失效，以及无人叫地主后的重复输入。未做安卓真机触控或长局等级分评测。
+- 工程可通过 `:app:assembleDebug` 与 `:app:lintDebug`。Lint 的四条提示涉及固定横竖屏和原有图标轮廓。
+
+## 复测速率
+
+运行上述 JVM 回归后，在生成的工程目录执行：
+
+```sh
+javac -cp .test-build -d .test-build tests/com/gomoku/app/EngineBenchmark.java
+java -Xmx512m -cp .test-build com.gomoku.app.EngineBenchmark
+java -Xmx512m -cp .test-build com.gomoku.app.EngineBenchmark poker-generation
+```
+
+---
+
+# v1.10.0 优化与验证记录
 
 项目：https://github.com/qilimary/Gomoku-AI-App
 
@@ -633,12 +682,31 @@ final class BoardEngine {
     static final byte TT_UPPER = 2;
     static final int MAX_PLY = 64;
     static final int MAX_X_MOVES = 256;
+    private static final int G_OPEN_FOUR_SCORE = 220_000;
     static final int G_WIN_SCORE = 1_000_000;
     static final int X_MATE_SCORE = 1_000_000;
     static final int G_TSS_TT_SIZE = 1 << 15;
     static final int G_TSS_TT_MASK = G_TSS_TT_SIZE - 1;
     static final int G_TACTICAL_Q_DEPTH = 4;
     static final int G_MAX_USER_DEPTH = 15;
+    // The UI only validates moves. Allocate large tables on the worker when
+    // its first search for that particular game actually needs them.
+    private static final class TranspositionTable {
+        final long[] keys = new long[TT_SIZE];
+        final int[] scores = new int[TT_SIZE];
+        final byte[] depths = new byte[TT_SIZE], flags = new byte[TT_SIZE], ages = new byte[TT_SIZE];
+        final short[] bestMoves = new short[TT_SIZE]; // both encodings fit unsigned 16 bits
+    }
+
+    private static final class EvalTable {
+        final long[] keys = new long[1 << 16];
+        final int[] scores = new int[1 << 16];
+        final boolean[] valid = new boolean[1 << 16];
+    }
+
+    private TranspositionTable g_tt, x_tt;
+    private EvalTable g_eval, x_eval;
+
     final Random rand = new Random(0x5A17C3E2L);
     final int[][] G_DIRS = {{1,0}, {0,1}, {1,1}, {1,-1}};
     final int[][] X_DIRS_CROSS = {{-1,0},{1,0},{0,-1},{0,1}};
@@ -652,12 +720,6 @@ final class BoardEngine {
     final long[] g_zobristSide = new long[3];
     long g_zobristHash = 0L;
     final int[][] g_posWeights = new int[G_BOARD_SIZE][G_BOARD_SIZE];
-    final long[] g_ttKeys = new long[TT_SIZE];
-    final int[] g_ttScores = new int[TT_SIZE];
-    final byte[] g_ttDepths = new byte[TT_SIZE];
-    final byte[] g_ttFlags = new byte[TT_SIZE];
-    final short[] g_ttBestMoves = new short[TT_SIZE];
-    final byte[] g_ttAges = new byte[TT_SIZE];
     byte g_ttAge = 1;
     final int[][] g_moveBuffer = new int[MAX_PLY][G_BOARD_SIZE * G_BOARD_SIZE];
     final int[][] g_scoreBuffer = new int[MAX_PLY][G_BOARD_SIZE * G_BOARD_SIZE];
@@ -683,12 +745,6 @@ final class BoardEngine {
     final long[][][] x_zobristTable = new long[10][9][14];
     final long[] x_zobristTurn = new long[2];
     long x_zobristHash = 0L;
-    final long[] x_ttKeys = new long[TT_SIZE];
-    final int[] x_ttScores = new int[TT_SIZE];
-    final byte[] x_ttDepths = new byte[TT_SIZE];
-    final byte[] x_ttFlags = new byte[TT_SIZE];
-    final int[] x_ttBestMoves = new int[TT_SIZE];
-    final byte[] x_ttAges = new byte[TT_SIZE];
     byte x_ttAge = 1;
     final int[][] x_moveBuffer = new int[MAX_PLY][MAX_X_MOVES];
     final int[][] x_scoreBuffer = new int[MAX_PLY][MAX_X_MOVES];
@@ -702,7 +758,6 @@ final class BoardEngine {
     int x_rootBestMove = -1;
     int x_lastCompletedBestMove = -1;
     final int[][] x_pieceSquare = new int[14][90];
-    final int[] x_openingLineChoice = new int[1];
     int[][] x_openingLines;
     final int[] x_pieceMoveScratch = new int[64];
     final int[] x_legalityScratch = new int[64];
@@ -781,13 +836,49 @@ final class BoardEngine {
         return key;
     }
 
+    private static final int G_SCORE_MASK = (1 << 20) - 1;
+    private static final int G_LIVE_THREE = 1 << 20;
+    private static final int G_FOUR_SHIFT = 21;
+
     int g_directionScore(int r, int c, int player, int dr, int dc) {
+        return (g_lineInfo(r, c, player, dr, dc) & G_SCORE_MASK) - 1;
+    }
+
+    // Cache the score and the rule-relevant facts for this exact line together.
+    private int g_lineInfo(int r, int c, int player, int dr, int dc) {
         int key = g_patternKey(r, c, player, dr, dc);
-        int cached = g_patternScores[key];
-        if (cached != 0) return cached - 1;
+        int info = g_patternScores[key];
+        if (info != 0) return info;
         int score = g_uncachedDirectionScore(r, c, player, dr, dc);
-        g_patternScores[key] = score + 1;
-        return score;
+        info = score + 1;
+        if (score >= 70_000 && score < G_WIN_SCORE) {
+            // Count distinct groups of four stones. Two ends of one open four
+            // share the same group; two broken fours on one axis can be distinct.
+            int stones = 0, walls = 0;
+            for (int i = -4; i <= 4; i++) {
+                int cell = g_virtualCell(r + dr * i, c + dc * i, r, c, player);
+                if (cell == 1) stones |= 1 << (i + 4);
+                if (cell == 2) walls |= 1 << (i + 4);
+            }
+            int firstGroup = 0, ends = 0;
+            boolean multipleGroups = false;
+            for (int start = 0; start <= 4; start++) {
+                int window = 31 << start;
+                int group = stones & window;
+                if ((walls & window) == 0 && Integer.bitCount(group) == 4) {
+                    if (firstGroup == 0) firstGroup = group;
+                    else if (group != firstGroup) multipleGroups = true;
+                    ends |= window & ~group;
+                }
+            }
+            // Under the app's five-or-longer win rule, overlapping windows
+            // completed by the same stone represent only one threat.
+            int fours = multipleGroups && Integer.bitCount(ends) > 1 ? 2 : 1;
+            info |= fours << G_FOUR_SHIFT;
+        } else if (score >= 8_000 && score < 70_000 && g_uncachedOpenThree(r, c, player, dr, dc)) {
+            info |= G_LIVE_THREE;
+        }
+        return g_patternScores[key] = info;
     }
 
     int g_uncachedDirectionScore(int r, int c, int player, int dr, int dc) {
@@ -807,7 +898,7 @@ final class BoardEngine {
 
         if (count >= 5) return G_WIN_SCORE;
         int best;
-        if (count == 4) best = open == 2 ? 220_000 : open == 1 ? 70_000 : 0;
+        if (count == 4) best = open == 2 ? G_OPEN_FOUR_SCORE : open == 1 ? 70_000 : 0;
         else if (count == 3) best = open == 2 ? 18_000 : open == 1 ? 3_000 : 0;
         else if (count == 2) best = open == 2 ? 1_200 : open == 1 ? 250 : 0;
         else best = open == 2 ? 80 : 15;
@@ -833,37 +924,29 @@ final class BoardEngine {
     int g_localScore(int[][] ignoredBoard, int r, int c, int player) {
         if (!insideG(r, c)) return Integer.MIN_VALUE / 4;
         if (g_board[r][c] != 0 && g_board[r][c] != player) return Integer.MIN_VALUE / 4;
-        int sum = 0, fours = 0, threes = 0;
+        return g_pointScore(r, c, player, false);
+    }
+
+    private int g_pointScore(int r, int c, int player, boolean requireLegal) {
+        int sum = 0, fours = 0, threes = 0, liveThrees = 0;
         for (int[] d : G_DIRS) {
-            int s = g_directionScore(r, c, player, d[0], d[1]);
-            if (s >= G_WIN_SCORE) return G_WIN_SCORE;
-            if (s >= 70_000) fours++;
-            else if (s >= 8_000) threes++;
-            sum += s;
+            int info = g_lineInfo(r, c, player, d[0], d[1]);
+            int score = (info & G_SCORE_MASK) - 1;
+            if (score >= G_WIN_SCORE) return G_WIN_SCORE;
+            fours += info >>> G_FOUR_SHIFT;
+            if (score >= 8_000 && score < 70_000) threes++;
+            if ((info & G_LIVE_THREE) != 0) liveThrees++;
+            sum += score;
         }
+        if (requireLegal && (fours >= 2 || liveThrees >= 2)) return -1;
         if (fours >= 2) sum += 300_000;
         else if (fours >= 1 && threes >= 1) sum += 180_000;
         else if (threes >= 2) sum += 45_000;
-        // Only an actual five may enter the mate-score range.
         return Math.min(G_WIN_SCORE / 2, sum + g_posWeights[r][c]);
     }
 
     boolean g_isForbiddenMove(int[][] ignoredBoard, int r, int c, int player) {
-        if (!insideG(r, c) || g_board[r][c] != 0) return true;
-        g_board[r][c] = player;
-        boolean win = g_checkWin(g_board, r, c, player);
-        if (win) {
-            g_board[r][c] = 0;
-            return false;
-        }
-        int fours = 0, threes = 0;
-        for (int[] d : G_DIRS) {
-            int s = g_directionScore(r, c, player, d[0], d[1]);
-            if (s >= 70_000) fours++;
-            else if (s >= 8_000 && g_hasOpenThree(r, c, player, d[0], d[1])) threes++;
-        }
-        g_board[r][c] = 0;
-        return fours >= 2 || threes >= 2;
+        return !insideG(r, c) || g_board[r][c] != 0 || g_pointScore(r, c, player, true) < 0;
     }
 
     /** A live three must be extendable to a straight four with TWO open ends. */
@@ -913,26 +996,44 @@ final class BoardEngine {
         return false;
     }
 
+    boolean g_hasLegalMove(int player) {
+        for (int r = 0; r < G_BOARD_SIZE; r++) {
+            for (int c = 0; c < G_BOARD_SIZE; c++) {
+                if (!g_isForbiddenMove(g_board, r, c, player)) return true;
+            }
+        }
+        return false;
+    }
+
     int g_findForcedTacticalMove(int player) {
         int opponent = 3 - player;
-        int firstBlock = -1;
+        int firstBlock = -1, openFour = -1;
+        boolean enemyCanWin = false;
         for (int r = 0; r < G_BOARD_SIZE; r++) {
             for (int c = 0; c < G_BOARD_SIZE; c++) {
                 if (g_board[r][c] != 0 || !g_hasNeighbor(r, c, 2)) continue;
-                g_board[r][c] = player;
                 boolean wins = g_checkWin(g_board, r, c, player);
-                g_board[r][c] = 0;
                 if (wins) return (r << 8) | c;
 
-                g_board[r][c] = opponent;
                 boolean blocks = g_checkWin(g_board, r, c, opponent);
-                g_board[r][c] = 0;
+                enemyCanWin |= blocks;
                 if (blocks && firstBlock == -1 && !g_isForbiddenMove(g_board, r, c, player)) {
                     firstBlock = (r << 8) | c;
                 }
+                if (openFour < 0 && !enemyCanWin) {
+                    for (int[] d : G_DIRS) {
+                        if (g_directionScore(r, c, player, d[0], d[1]) == G_OPEN_FOUR_SCORE
+                                && !g_isForbiddenMove(g_board, r, c, player)) {
+                            openFour = (r << 8) | c;
+                            break;
+                        }
+                    }
+                }
             }
         }
-        return firstBlock;
+        // A legal straight four has two distinct winning ends. Return it only
+        // after ruling out every immediate win by either side.
+        return enemyCanWin ? firstBlock : openFour;
     }
 
     int g_collectImmediateWins(int player, int[] out, int limit) {
@@ -940,9 +1041,7 @@ final class BoardEngine {
         for (int r = 0; r < G_BOARD_SIZE; r++) {
             for (int c = 0; c < G_BOARD_SIZE; c++) {
                 if (g_board[r][c] != 0 || !g_hasNeighbor(r, c, 2)) continue;
-                g_board[r][c] = player;
                 boolean wins = g_checkWin(g_board, r, c, player);
-                g_board[r][c] = 0;
                 if (!wins) continue;
                 if (out != null && count < out.length) out[count] = (r << 8) | c;
                 count++;
@@ -975,9 +1074,8 @@ final class BoardEngine {
                 if (g_board[r][c] != 0 || !g_hasNeighbor(r, c, 2)) continue;
                 int move = (r << 8) | c;
                 if (forcedBlock != -1 && move != forcedBlock) continue;
-                int own = g_localScore(g_board, r, c, attacker);
+                int own = g_pointScore(r, c, attacker, true);
                 if (own < 70_000) continue;
-                if (g_isForbiddenMove(g_board, r, c, attacker)) continue;
                 int enemy = g_legalThreatScore(r, c, opponent);
                 boolean wins = own >= G_WIN_SCORE;
                 int score = own * 4 + enemy + g_posWeights[r][c];
@@ -1183,42 +1281,16 @@ final class BoardEngine {
         int[] scores = g_scoreBuffer[safePly];
         int opponent = 3 - player;
         int count = 0;
-        boolean hasWin = false, hasForcedBlock = false;
         for (int r = 0; r < G_BOARD_SIZE; r++) {
             for (int c = 0; c < G_BOARD_SIZE; c++) {
                 if (g_board[r][c] != 0 || !g_hasNeighbor(r, c, 2)) continue;
-                int own = g_localScore(g_board, r, c, player);
+                int own = g_pointScore(r, c, player, true);
+                if (own < 0) continue;
                 int enemy = g_legalThreatScore(r, c, opponent);
-                boolean win = own >= G_WIN_SCORE;
-                boolean block = enemy >= G_WIN_SCORE;
-                if (!win && !block && own < 70_000 && enemy < 70_000) continue;
-                if (g_isForbiddenMove(g_board, r, c, player)) continue;
-                int move = (r << 8) | c;
-                int score = own * 3 + enemy * 4;
-                if (win) score += 4_000_000;
-                else if (block) score += 3_000_000;
-                moves[count] = move;
-                scores[count] = score;
-                count++;
-                hasWin |= win;
-                hasForcedBlock |= block;
+                if (own < 70_000 && enemy < 70_000) continue;
+                moves[count] = (r << 8) | c;
+                scores[count++] = own * 3 + enemy * 4;
             }
-        }
-        if (hasWin || hasForcedBlock) {
-            int write = 0;
-            for (int i = 0; i < count; i++) {
-                int move = moves[i];
-                int r = (move >> 8) & 0xFF, c = move & 0xFF;
-                int own = g_localScore(g_board, r, c, player);
-                int enemy = g_legalThreatScore(r, c, opponent);
-                if ((hasWin && own >= G_WIN_SCORE)
-                        || (!hasWin && hasForcedBlock && enemy >= G_WIN_SCORE)) {
-                    moves[write] = move;
-                    scores[write] = scores[i];
-                    write++;
-                }
-            }
-            count = write;
         }
         for (int i = 1; i < count; i++) {
             int move = moves[i], score = scores[i], j = i - 1;
@@ -1234,24 +1306,25 @@ final class BoardEngine {
     }
 
     int g_tacticalQuiesce(int alpha, int beta, int player, int ply, int qDepth) {
-        int standPat = g_cachedEvaluateBoard();
-        int aiColor = 3 - g_humanColor;
-        if (g_collectImmediateWins(player, null, 1) > 0) {
-            return player == aiColor ? G_WIN_SCORE - ply : -G_WIN_SCORE + ply;
+        boolean maximizing = player == 3 - g_humanColor;
+        int sign = maximizing ? 1 : -1;
+        if (!searchActive()) return g_cachedEvaluateBoard();
+        if (g_collectImmediateWins(player, null, 1) > 0) return sign * (G_WIN_SCORE - ply);
+        int[] moves = g_moveBuffer[ply];
+        int opponentWins = g_collectImmediateWins(3 - player, moves, 2);
+        if (opponentWins >= 2 || (opponentWins == 1
+                && g_isForbiddenMove(g_board, moves[0] >> 8, moves[0] & 255, player))) {
+            return -sign * (G_WIN_SCORE - ply - 1);
         }
-        if (!searchActive() || ply >= MAX_PLY - 2 || qDepth >= G_TACTICAL_Q_DEPTH) {
-            return standPat;
-        }
-        boolean maximizing = player == aiColor;
-        boolean forcedDefense = g_collectImmediateWins(3 - player, null, 1) > 0;
-        int count = g_generateTacticalMoves(ply, player);
-        if (count == 0) return forcedDefense
-                ? (maximizing ? -G_WIN_SCORE + ply + 1 : G_WIN_SCORE - ply - 1) : standPat;
-
-        int best = forcedDefense
-                ? (maximizing ? Integer.MIN_VALUE + 1 : Integer.MAX_VALUE - 1)
-                : standPat;
-        if (!forcedDefense) {
+        if (ply >= MAX_PLY - 2) return g_cachedEvaluateBoard();
+        int best, count;
+        if (opponentWins == 1) {
+            // Only this point survives the next move, even on the usual quiet horizon.
+            best = maximizing ? -G_WIN_SCORE : G_WIN_SCORE;
+            count = 1;
+        } else {
+            best = g_cachedEvaluateBoard();
+            if (qDepth >= G_TACTICAL_Q_DEPTH) return best;
             if (maximizing) {
                 if (best >= beta) return best;
                 alpha = Math.max(alpha, best);
@@ -1259,6 +1332,7 @@ final class BoardEngine {
                 if (best <= alpha) return best;
                 beta = Math.min(beta, best);
             }
+            count = g_generateTacticalMoves(ply, player);
         }
 
         int safePly = Math.min(ply, MAX_PLY - 1);
@@ -1271,7 +1345,7 @@ final class BoardEngine {
             int value;
             try {
                 if (g_checkWin(g_board, r, c, player)) {
-                    value = player == aiColor ? G_WIN_SCORE - ply : -G_WIN_SCORE + ply;
+                    value = maximizing ? G_WIN_SCORE - ply : -G_WIN_SCORE + ply;
                 } else {
                     value = g_tacticalQuiesce(alpha, beta, 3 - player, ply + 1, qDepth + 1);
                 }
@@ -1321,8 +1395,8 @@ final class BoardEngine {
         for (int r = minR; r <= maxR; r++) {
             for (int c = minC; c <= maxC; c++) {
                 if (g_board[r][c] != 0 || !g_hasNeighbor(r, c, 2)) continue;
-                if (g_isForbiddenMove(g_board, r, c, player)) continue;
-                int own = g_localScore(g_board, r, c, player);
+                int own = g_pointScore(r, c, player, true);
+                if (own < 0) continue;
                 int enemy = g_legalThreatScore(r, c, opponent);
                 boolean win = own >= G_WIN_SCORE;
                 boolean block = enemy >= G_WIN_SCORE;
@@ -1391,22 +1465,17 @@ final class BoardEngine {
     }
 
     int g_legalThreatScore(int r, int c, int player) {
-        int score = g_localScore(g_board, r, c, player);
-        // Double threes/fours forbidden by this app are not playable attacking threats.
-        if (score >= 45_000 && score < G_WIN_SCORE && g_isForbiddenMove(g_board, r, c, player)) return 0;
-        return score;
+        return Math.max(0, g_pointScore(r, c, player, true));
     }
 
-    private final long[] g_evalKeys = new long[1 << 16];
-    private final int[] g_evalScores = new int[1 << 16];
-    private final boolean[] g_evalValid = new boolean[1 << 16];
 
     int g_cachedEvaluateBoard() {
+        if (g_eval == null) g_eval = new EvalTable();
         long key = g_zobristHash ^ g_zobristSide[g_humanColor];
-        int index = (int) key & (g_evalKeys.length - 1);
-        if (g_evalValid[index] && g_evalKeys[index] == key) return g_evalScores[index];
+        int index = (int) key & (g_eval.keys.length - 1);
+        if (g_eval.valid[index] && g_eval.keys[index] == key) return g_eval.scores[index];
         int score = g_evaluateBoard();
-        g_evalKeys[index] = key; g_evalScores[index] = score; g_evalValid[index] = true;
+        g_eval.keys[index] = key; g_eval.scores[index] = score; g_eval.valid[index] = true;
         return score;
     }
 
@@ -1462,14 +1531,15 @@ final class BoardEngine {
         }
         int aiColor = 3 - g_humanColor;
         int originalAlpha = alpha, originalBeta = beta;
+        if (g_tt == null) g_tt = new TranspositionTable();
         long hashKey = g_zobristHash ^ g_zobristSide[player];
         int ttIdx = (int) (hashKey & TT_MASK);
         int ttMove = -1;
-        if (g_ttKeys[ttIdx] == hashKey) {
-            ttMove = g_ttBestMoves[ttIdx] & 0xFFFF;
-            if (g_ttDepths[ttIdx] >= depth) {
-                int ttScore = scoreFromTt(g_ttScores[ttIdx], ply, G_WIN_SCORE);
-                byte flag = g_ttFlags[ttIdx];
+        if (g_tt.depths[ttIdx] > 0 && g_tt.keys[ttIdx] == hashKey) {
+            ttMove = g_tt.bestMoves[ttIdx] & 0xFFFF;
+            if (g_tt.depths[ttIdx] >= depth) {
+                int ttScore = scoreFromTt(g_tt.scores[ttIdx], ply, G_WIN_SCORE);
+                byte flag = g_tt.flags[ttIdx];
                 if (flag == TT_EXACT) return packGomokuResult(ttMove >> 8, ttMove & 0xFF, ttScore);
                 if (flag == TT_LOWER) alpha = Math.max(alpha, ttScore);
                 else if (flag == TT_UPPER) beta = Math.min(beta, ttScore);
@@ -1552,16 +1622,16 @@ final class BoardEngine {
         if (searchActive()) {
             byte flag = bestScore <= originalAlpha ? TT_UPPER
                     : bestScore >= originalBeta ? TT_LOWER : TT_EXACT;
-            boolean replace = g_ttKeys[ttIdx] != hashKey
-                    || g_ttAges[ttIdx] != g_ttAge
-                    || g_ttDepths[ttIdx] <= depth;
+            boolean replace = g_tt.keys[ttIdx] != hashKey
+                    || g_tt.ages[ttIdx] != g_ttAge
+                    || g_tt.depths[ttIdx] <= depth;
             if (replace) {
-                g_ttKeys[ttIdx] = hashKey;
-                g_ttDepths[ttIdx] = (byte) Math.min(127, depth);
-                g_ttScores[ttIdx] = scoreToTt(bestScore, ply, G_WIN_SCORE);
-                g_ttFlags[ttIdx] = flag;
-                g_ttBestMoves[ttIdx] = (short) bestMove;
-                g_ttAges[ttIdx] = g_ttAge;
+                g_tt.keys[ttIdx] = hashKey;
+                g_tt.depths[ttIdx] = (byte) Math.min(127, depth);
+                g_tt.scores[ttIdx] = scoreToTt(bestScore, ply, G_WIN_SCORE);
+                g_tt.flags[ttIdx] = flag;
+                g_tt.bestMoves[ttIdx] = (short) bestMove;
+                g_tt.ages[ttIdx] = g_ttAge;
             }
         }
         return packGomokuResult(bestMove >> 8, bestMove & 0xFF, bestScore);
@@ -1658,6 +1728,8 @@ final class BoardEngine {
                         case 'p':
                             value = relR * 7 + center * (relR >= 5 ? 5 : 1);
                             if (relR >= 5) value += 45;
+                            // A bottom-rank pawn has lost its forward move permanently.
+                            if (relR == 9) value -= 35;
                             break;
                         case 'b':
                             value = center * 2;
@@ -1867,7 +1939,9 @@ final class BoardEngine {
     boolean x_isInCheck(char[][] board, boolean redKing) {
         int kr = -1, kc = -1;
         char king = redKing ? 'K' : 'k';
-        for (int r = 0; r < 10 && kr < 0; r++) {
+        for (int offset = 0; offset < 6 && kr < 0; offset++) {
+            int r = redKing ? (offset < 3 ? 9 - offset : offset - 3)
+                    : (offset < 3 ? offset : 12 - offset);
             for (int c = 3; c <= 5; c++) {
                 if (board[r][c] == king) { kr = r; kc = c; break; }
             }
@@ -2039,7 +2113,7 @@ final class BoardEngine {
             int step = red ? -1 : 1;
             int nr = r + step;
             while (nr >= 0 && nr < 10 && board[nr][c] == '.') nr += step;
-            if (nr >= 0 && nr < 10) x_markAttack(map, nr, c);
+            if (nr >= 0 && nr < 10 && board[nr][c] == (red ? 'k' : 'K')) x_markAttack(map, nr, c);
         } else if (type == 'p') {
             int dir = red ? -1 : 1;
             x_markAttack(map, r + dir, c);
@@ -2102,7 +2176,6 @@ final class BoardEngine {
                 }
             }
         }
-        if (totalPieces > 18) return 0;
 
         int score = 0;
         for (int r = 0; r < 10; r++) {
@@ -2110,7 +2183,7 @@ final class BoardEngine {
                 char p = board[r][c];
                 if (Character.toLowerCase(p) != 'p') continue;
                 boolean red = x_isRed(p);
-                int progress = red ? 9 - r : r;
+                int progress = Math.min(8, red ? 9 - r : r);
                 int bonus = progress * 4;
                 if (progress >= 5) bonus += 22 + (progress - 5) * 8;
                 int enemyR = red ? blackKingR : redKingR;
@@ -2144,20 +2217,7 @@ final class BoardEngine {
         return score;
     }
 
-    int x_kingSafety(char[][] board, boolean red) {
-        char king = red ? 'K' : 'k';
-        int kr = -1, kc = -1, guards = 0;
-        for (int r = 0; r < 10; r++) {
-            for (int c = 0; c < 9; c++) {
-                char p = board[r][c];
-                if (p == king) { kr = r; kc = c; }
-                if (p != '.' && x_isRed(p) == red) {
-                    char type = Character.toLowerCase(p);
-                    if (type == 'a' || type == 'b') guards++;
-                }
-            }
-        }
-        if (kr < 0) return -20_000;
+    private int x_kingSafety(char[][] board, int kr, int kc, int guards) {
         int score = guards * 18;
         int openFilePenalty = 0;
         boolean blockedUp = false;
@@ -2182,19 +2242,32 @@ final class BoardEngine {
         int safePly = Math.min(ply, MAX_PLY - 1);
         int[] redAttack = x_redAttacks[safePly];
         int[] blackAttack = x_blackAttacks[safePly];
-        x_buildAttackMap(board, true, redAttack);
-        x_buildAttackMap(board, false, blackAttack);
-
+        Arrays.fill(redAttack, 0);
+        Arrays.fill(blackAttack, 0);
+        int redKing = -1, blackKing = -1, redGuards = 0, blackGuards = 0, pieces = 0;
+        for (int r = 0; r < 10; r++) {
+            for (int c = 0; c < 9; c++) {
+                char p = board[r][c];
+                if (p == '.') continue;
+                pieces++;
+                x_addPieceAttacks(board, r, c, x_isRed(p) ? redAttack : blackAttack);
+                switch (p) {
+                    case 'K': redKing = r * 9 + c; break;
+                    case 'k': blackKing = r * 9 + c; break;
+                    case 'A': case 'B': redGuards++; break;
+                    case 'a': case 'b': blackGuards++; break;
+                }
+            }
+        }
+        if (redKing < 0) return -X_MATE_SCORE;
+        if (blackKing < 0) return X_MATE_SCORE;
         int score = 0;
-        boolean redKing = false, blackKing = false;
         for (int r = 0; r < 10; r++) {
             for (int c = 0; c < 9; c++) {
                 char p = board[r][c];
                 if (p == '.') continue;
                 boolean red = x_isRed(p);
                 char type = Character.toLowerCase(p);
-                if (p == 'K') redKing = true;
-                else if (p == 'k') blackKing = true;
                 int idx = getPieceIndex(p);
                 int value = x_pieceValue(p) + x_pieceSquare[idx][r * 9 + c];
 
@@ -2216,13 +2289,11 @@ final class BoardEngine {
                 if (red) score += value; else score -= value;
             }
         }
-        if (!redKing) return -X_MATE_SCORE;
-        if (!blackKing) return X_MATE_SCORE;
-        score += x_kingSafety(board, true);
-        score -= x_kingSafety(board, false);
-        score += x_endgameKnowledge(board);
-        if (x_isInCheck(board, true)) score -= 85;
-        if (x_isInCheck(board, false)) score += 85;
+        score += x_kingSafety(board, redKing / 9, redKing % 9, redGuards);
+        score -= x_kingSafety(board, blackKing / 9, blackKing % 9, blackGuards);
+        if (pieces <= 18) score += x_endgameKnowledge(board);
+        if (blackAttack[redKing] > 0) score -= 85;
+        if (redAttack[blackKing] > 0) score += 85;
         return score;
     }
 
@@ -2373,30 +2444,28 @@ final class BoardEngine {
 
     boolean x_isRepetition(long hash, int ply) {
         int occurrences = 0;
-        // 历史列表最后一个是当前实战局面，搜索路径里也会出现一次，所以跳过最后一个历史项。
-        for (int i = 0; i + 1 < x_positionHistory.size(); i++) {
-            if (x_positionHistory.get(i) == hash) occurrences++;
+        for (int i = Math.min(ply, MAX_PLY - 1); i >= 0; i--) {
+            if (i > 0 && x_pathMoves[i] == -1) return false;
+            if (x_pathHashes[i] == hash && ++occurrences >= 3) return true;
         }
-        int limit = Math.min(ply, MAX_PLY - 1);
-        for (int i = 0; i <= limit; i++) {
-            if (x_pathHashes[i] == hash) occurrences++;
+        // History ends at the real root, already included above.
+        for (int i = x_positionHistory.size() - 2; i >= 0; i--) {
+            if (x_positionHistory.get(i) == hash && ++occurrences >= 3) return true;
         }
-        return occurrences >= 3;
+        return false;
     }
 
-    private final long[] x_evalKeys = new long[1 << 16];
-    private final int[] x_evalScores = new int[1 << 16];
-    private final boolean[] x_evalValid = new boolean[1 << 16];
 
     int x_sideEval(boolean redTurn, int ply, long hash) {
-        int index = (int) hash & (x_evalKeys.length - 1);
+        if (x_eval == null) x_eval = new EvalTable();
+        int index = (int) hash & (x_eval.keys.length - 1);
         int redScore;
-        if (x_evalValid[index] && x_evalKeys[index] == hash) redScore = x_evalScores[index];
+        if (x_eval.valid[index] && x_eval.keys[index] == hash) redScore = x_eval.scores[index];
         else {
             redScore = x_evalBoard(x_board, ply);
-            x_evalValid[index] = true;
-            x_evalKeys[index] = hash;
-            x_evalScores[index] = redScore;
+            x_eval.valid[index] = true;
+            x_eval.keys[index] = hash;
+            x_eval.scores[index] = redScore;
         }
         return redTurn ? redScore : -redScore;
     }
@@ -2417,12 +2486,12 @@ final class BoardEngine {
         if (!searchActive()) return x_sideEval(redTurn, ply, hash);
         // Xiangqi stalemate loses, including at a quiet-search horizon.
         if (x_checkGameOver(x_board, redTurn)) return -X_MATE_SCORE + ply;
-        int qLimit = x_boardPieceCount() <= 12 ? 18 : 14;
-        if (ply >= MAX_PLY - 2 || qDepth >= qLimit) return x_sideEval(redTurn, ply, hash);
+        if (ply >= MAX_PLY - 2) return x_sideEval(redTurn, ply, hash);
         if (x_isRepetition(hash, ply)) return 0;
 
         boolean inCheck = x_isInCheck(x_board, redTurn);
-        int standPat = x_sideEval(redTurn, ply, hash);
+        if (!inCheck && qDepth >= 14 && (qDepth >= 18 || x_boardPieceCount() > 12)) return x_sideEval(redTurn, ply, hash);
+        int standPat = inCheck ? 0 : x_sideEval(redTurn, ply, hash);
         if (!inCheck) {
             if (standPat >= beta) return standPat;
             if (standPat > alpha) alpha = standPat;
@@ -2430,7 +2499,7 @@ final class BoardEngine {
 
         int ttMove = -1;
         int ttIdx = (int) (hash & TT_MASK);
-        if (x_ttKeys[ttIdx] == hash) ttMove = x_ttBestMoves[ttIdx];
+        if (x_tt != null && x_tt.keys[ttIdx] == hash) ttMove = x_tt.bestMoves[ttIdx] & 0xffff;
         boolean includeQuietChecks = !inCheck && qDepth < 4;
         int count = x_generateMoves(ply, redTurn, ttMove, !inCheck && !includeQuietChecks, false);
         int legal = 0;
@@ -2438,19 +2507,17 @@ final class BoardEngine {
             int move = x_nextOrderedMove(ply, i, count);
             int er = x_er(move), ec = x_ec(move);
             char captured = x_board[er][ec];
-            if (!x_kingSafeAfterPseudoMove(x_board, move, redTurn)) continue;
-
             int sr = x_sr(move), sc = x_sc(move);
             char moving = x_board[sr][sc];
-            long nextHash = x_hashAfterMove(hash, move, moving, captured);
             x_applySearchMove(move);
-            x_pathHashes[ply + 1] = nextHash;
-            x_pathMoves[ply + 1] = move;
             boolean givesCheck = x_isInCheck(x_board, !redTurn);
-            if (!inCheck && captured == '.' && !givesCheck) {
+            if ((!inCheck && captured == '.' && !givesCheck) || x_isInCheck(x_board, redTurn)) {
                 x_restoreSearchMove(move, captured);
                 continue;
             }
+            long nextHash = x_hashAfterMove(hash, move, moving, captured);
+            x_pathHashes[ply + 1] = nextHash;
+            x_pathMoves[ply + 1] = move;
 
             // Delta pruning：明显不足以抬高 alpha 的低价值吃子可跳过；将军与被将军局面绝不裁剪。
             if (!inCheck && !givesCheck && captured != '.'
@@ -2500,13 +2567,14 @@ final class BoardEngine {
         int originalBeta = beta;
         int ttIdx = (int) (hash & TT_MASK);
         int ttMove = -1;
-        if (x_ttKeys[ttIdx] == hash) {
-            ttMove = x_ttBestMoves[ttIdx];
-            if (x_ttDepths[ttIdx] >= depth) {
+        if (x_tt == null) x_tt = new TranspositionTable();
+        if (x_tt.depths[ttIdx] > 0 && x_tt.keys[ttIdx] == hash) {
+            ttMove = x_tt.bestMoves[ttIdx] & 0xffff;
+            if (x_tt.depths[ttIdx] >= depth) {
                 // A root TT hit must also publish its move to iterative deepening.
                 if (ply == 0) x_rootBestMove = ttMove;
-                int ttScore = scoreFromTt(x_ttScores[ttIdx], ply, X_MATE_SCORE);
-                byte flag = x_ttFlags[ttIdx];
+                int ttScore = scoreFromTt(x_tt.scores[ttIdx], ply, X_MATE_SCORE);
+                byte flag = x_tt.flags[ttIdx];
                 if (flag == TT_EXACT) return ttScore;
                 if (flag == TT_LOWER) alpha = Math.max(alpha, ttScore);
                 else if (flag == TT_UPPER) beta = Math.min(beta, ttScore);
@@ -2536,17 +2604,20 @@ final class BoardEngine {
 
         for (int i = 0; i < count && searchActive(); i++) {
             int move = x_nextOrderedMove(ply, i, count);
-            if (!x_kingSafeAfterPseudoMove(x_board, move, redTurn)) continue;
-            legalCount++;
             int sr = x_sr(move), sc = x_sc(move), er = x_er(move), ec = x_ec(move);
             char moving = x_board[sr][sc];
             char captured = x_board[er][ec];
+            x_applySearchMove(move);
+            if (x_isInCheck(x_board, redTurn)) {
+                x_restoreSearchMove(move, captured);
+                continue;
+            }
+            legalCount++;
             boolean quiet = captured == '.';
             long nextHash = x_hashAfterMove(hash, move, moving, captured);
             int previousMove = x_pathMoves[Math.min(ply, MAX_PLY - 1)];
             boolean recapture = captured != '.' && previousMove != -1
                     && x_er(previousMove) == er && x_ec(previousMove) == ec;
-            x_applySearchMove(move);
             x_pathHashes[ply + 1] = nextHash;
             x_pathMoves[ply + 1] = move;
 
@@ -2614,16 +2685,16 @@ final class BoardEngine {
         if (searchActive()) {
             byte flag = bestScore <= originalAlpha ? TT_UPPER
                     : bestScore >= originalBeta ? TT_LOWER : TT_EXACT;
-            boolean replace = x_ttKeys[ttIdx] != hash
-                    || x_ttAges[ttIdx] != x_ttAge
-                    || x_ttDepths[ttIdx] <= depth;
+            boolean replace = x_tt.keys[ttIdx] != hash
+                    || x_tt.ages[ttIdx] != x_ttAge
+                    || x_tt.depths[ttIdx] <= depth;
             if (replace) {
-                x_ttKeys[ttIdx] = hash;
-                x_ttDepths[ttIdx] = (byte) Math.min(127, depth);
-                x_ttScores[ttIdx] = scoreToTt(bestScore, ply, X_MATE_SCORE);
-                x_ttFlags[ttIdx] = flag;
-                x_ttBestMoves[ttIdx] = bestMove;
-                x_ttAges[ttIdx] = x_ttAge;
+                x_tt.keys[ttIdx] = hash;
+                x_tt.depths[ttIdx] = (byte) Math.min(127, depth);
+                x_tt.scores[ttIdx] = scoreToTt(bestScore, ply, X_MATE_SCORE);
+                x_tt.flags[ttIdx] = flag;
+                x_tt.bestMoves[ttIdx] = (short) bestMove;
+                x_tt.ages[ttIdx] = x_ttAge;
             }
         }
         return bestScore;
@@ -2712,8 +2783,8 @@ final class BoardEngine {
 
     /** Immutable to the worker: capture on the UI thread before scheduling. */
     static final class Position {
-        final int[][] stones = new int[15][15];
-        final char[][] pieces = new char[10][9];
+        final int[][] stones = new int[15][];
+        final char[][] pieces = new char[10][];
         final ArrayList<XMoveRecord> moves;
         final ArrayList<Long> history;
         final int human;
@@ -2737,8 +2808,8 @@ final class BoardEngine {
         x_positionHistory.clear(); x_positionHistory.addAll(position.history);
         recomputeHashes();
         // History and evaluation perspective can change across games or undo.
-        Arrays.fill(g_ttDepths, (byte) 0);
-        Arrays.fill(x_ttDepths, (byte) 0);
+        if (g_tt != null) Arrays.fill(g_tt.depths, (byte) 0);
+        if (x_tt != null) Arrays.fill(x_tt.depths, (byte) 0);
         g_ttAge++; x_ttAge++;
         for (int[] row : g_historyTable) for (int i = 0; i < row.length; i++) row[i] /= 2;
         for (int[] row : x_historyTable) for (int i = 0; i < row.length; i++) row[i] /= 2;
@@ -2823,14 +2894,10 @@ public class MainActivity extends Activity {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
         private final AtomicInteger searchToken = new AtomicInteger(0);
-        private volatile int activeSearchToken = 0;
-        private volatile boolean keepThinking = false;
         private SearchSession searchSession;
         private Runnable pendingSearchResult;
         private boolean paused;
         private boolean destroyed;
-        private volatile boolean rollbackAfterCancel = false;
-        private volatile long searchDeadlineNanos = Long.MAX_VALUE;
 
         // 颜色只解析一次，避免 onDraw 反复 parseColor。
         private static final int COLOR_X_BOARD = 0xFFF5DEB3;
@@ -2919,13 +2986,12 @@ public class MainActivity extends Activity {
         }
 
         private void deliverSearchResult(int token, Runnable result) {
-            if (destroyed || activeSearchToken != token) return;
+            if (destroyed || !tokenStillCurrent(token)) return;
             if (paused) pendingSearchResult = () -> deliverSearchResult(token, result);
             else result.run();
         }
 
         private void cancelSearchOnly() {
-            keepThinking = false;
             if (searchSession != null) searchSession.cancel();
             pendingSearchResult = null;
             searchToken.incrementAndGet();
@@ -2933,11 +2999,8 @@ public class MainActivity extends Activity {
 
         private int beginSearch(long budgetMillis) {
             int token = searchToken.incrementAndGet();
-            activeSearchToken = token;
-            keepThinking = true;
             if (searchSession != null) searchSession.cancel();
             searchSession = new SearchSession(budgetMillis);
-            searchDeadlineNanos = searchSession.deadlineNanos;
             return token;
         }
 
@@ -2982,7 +3045,6 @@ public class MainActivity extends Activity {
             restartGomoku(false);
             restartXiangqi(false);
 
-            boolean saveValid = true;
             try {
                 String gHist = prefs.getString("g_history", "");
                 if (gHist != null && !gHist.isEmpty()) {
@@ -2993,18 +3055,20 @@ public class MainActivity extends Activity {
                         int r = Integer.parseInt(p[0]);
                         int c = Integer.parseInt(p[1]);
                         int color = Integer.parseInt(p[2]);
-                        if (!engine.insideG(r, c) || color < 1 || color > 2 || engine.g_board[r][c] != 0) {
+                        if (g_gameOver || color != g_currentPlayer || !engine.insideG(r, c) || engine.g_board[r][c] != 0) {
                             throw new IllegalArgumentException("bad gomoku move");
                         }
                         g_makeMove(r, c, color);
-                        g_currentPlayer = 3 - color;
-                        if (engine.g_checkWin(engine.g_board, r, c, color)) {
-                            g_gameOver = true;
-                            g_statusMsg = (color == 1 ? "黑" : "白") + "棋胜利！";
-                        }
+                        g_finishMove(r, c, color);
                     }
                 }
 
+            } catch (RuntimeException e) {
+                restartGomoku(false);
+                prefs.edit().remove("g_history").apply();
+            }
+
+            try {
                 String xHist = prefs.getString("x_history", "");
                 if (xHist != null && !xHist.isEmpty()) {
                     for (String ms : xHist.split(";")) {
@@ -3034,13 +3098,8 @@ public class MainActivity extends Activity {
                     }
                 }
             } catch (RuntimeException e) {
-                saveValid = false;
-            }
-
-            if (!saveValid) {
-                restartGomoku(false);
                 restartXiangqi(false);
-                prefs.edit().remove("g_history").remove("x_history").apply();
+                prefs.edit().remove("x_history").apply();
             }
             syncGomokuBoard();
             syncXiangqiBoard();
@@ -3091,7 +3150,6 @@ public class MainActivity extends Activity {
         // ================= 五子棋核心逻辑 =================
 
         private void restartGomoku(boolean triggerAI) {
-            rollbackAfterCancel = false;
             cancelSearchOnly();
             for (int[] row : engine.g_board) Arrays.fill(row, 0);
             for (int[] row : g_displayBoard) Arrays.fill(row, 0);
@@ -3102,14 +3160,8 @@ public class MainActivity extends Activity {
             g_gameOver = false;
             g_aiThinking = false;
             g_thinkingSec = 0;
-            Arrays.fill(engine.g_ttKeys, 0L);
-            Arrays.fill(engine.g_ttDepths, (byte) 0);
-            Arrays.fill(engine.g_tssKeys, 0L);
-            Arrays.fill(engine.g_tssDepths, (byte) 0);
             for (int[] killers : engine.g_killerMoves) Arrays.fill(killers, -1);
             for (int[] history : engine.g_historyTable) Arrays.fill(history, 0);
-            engine.g_ttAge++;
-            engine.g_tssAge++;
             syncGomokuBoard();
             updateStatusMsg();
             invalidate();
@@ -3126,8 +3178,6 @@ public class MainActivity extends Activity {
             if (paused || destroyed || g_aiThinking || g_gameOver) return;
             g_aiThinking = true;
             g_thinkingSec = 0;
-            rollbackAfterCancel = false;
-            engine.g_ttAge++;
             long tssBudget = engine.g_tssBudgetMillis(g_aiDepth);
             long defenseBudget = tssBudget;
             int token = beginSearch(engine.g_timeBudgetMillis(g_aiDepth) + tssBudget + defenseBudget);
@@ -3137,6 +3187,7 @@ public class MainActivity extends Activity {
             postDelayed(timerRunnable, 1000L);
 
             final BoardEngine.Position position = new BoardEngine.Position(engine);
+            final boolean emptyOpening = g_moveHistory.isEmpty();
             final int requestedDepth = g_aiDepth;
             final SearchSession session = searchSession;
             aiExecutor.execute(() -> {
@@ -3144,12 +3195,12 @@ public class MainActivity extends Activity {
                 if (workerEngine == null) workerEngine = new BoardEngine();
                 BoardEngine search = workerEngine;
                 search.loadPosition(position);
-                search.configureSearch(session, () -> tokenStillCurrent(token) && keepThinking);
+                search.configureSearch(session, () -> tokenStillCurrent(token));
                 int bestMove = -1;
-                Throwable error = null;
+                RuntimeException error = null;
                 try {
                     int aiColor = 3 - search.g_humanColor;
-                    bestMove = search.g_findForcedTacticalMove(aiColor);
+                    bestMove = emptyOpening ? (7 << 8) | 7 : search.g_findForcedTacticalMove(aiColor);
                     if (bestMove == -1) {
                         bestMove = search.g_findThreatSpaceMove(aiColor, requestedDepth, tssBudget);
                     }
@@ -3157,47 +3208,26 @@ public class MainActivity extends Activity {
                         bestMove = search.g_findThreatDefenseMove(aiColor, requestedDepth, defenseBudget);
                     }
                     if (bestMove == -1) bestMove = search.g_iterativeDeepening(requestedDepth);
-                    if (bestMove == -1) {
-                        int count = search.g_generateMoves(0, 3 - search.g_humanColor, -1);
-                        if (count > 0) bestMove = search.g_moveBuffer[0][0];
-                    }
-                } catch (Throwable t) {
-                    error = t;
+                } catch (RuntimeException failure) {
+                    error = failure;
                 }
                 final int chosen = bestMove;
-                final Throwable searchError = error;
-                final boolean canceledBeforePost = !tokenStillCurrent(token) || !keepThinking;
+                final RuntimeException searchError = error;
                 post(() -> deliverSearchResult(token, () -> {
-                    if (destroyed || activeSearchToken != token) return;
-                    boolean canceled = canceledBeforePost || !tokenStillCurrent(token) || !keepThinking;
                     removeCallbacks(timerRunnable);
                     g_aiThinking = false;
-                    keepThinking = false;
-                    if (canceled) {
-                        if (rollbackAfterCancel) {
-                            g_undoSingleMove();
-                            g_statusMsg = "思考已中断，已撤回刚才一步";
-                            rollbackAfterCancel = false;
-                        } else {
-                            g_statusMsg = "思考已中断";
-                        }
-                        invalidate();
-                        return;
-                    }
                     if (searchError != null) searchError.printStackTrace();
-                    if (chosen != -1) {
-                        int r = (chosen >> 8) & 0xFF, c = chosen & 0xFF;
-                        if (engine.insideG(r, c) && !engine.g_isForbiddenMove(engine.g_board, r, c, 3 - engine.g_humanColor)) {
-                            int aiColor = 3 - engine.g_humanColor;
-                            g_makeMove(r, c, aiColor);
-                            if (engine.g_checkWin(engine.g_board, r, c, aiColor)) {
-                                g_statusMsg = (aiColor == 1 ? "黑" : "白") + "棋胜利！";
-                                g_gameOver = true;
-                            } else {
-                                g_currentPlayer = engine.g_humanColor;
-                                updateStatusMsg();
-                            }
-                        }
+                    int aiColor = 3 - engine.g_humanColor;
+                    int move = chosen;
+                    if (move < 0 || engine.g_isForbiddenMove(engine.g_board, move >> 8, move & 255, aiColor)) {
+                        int count = engine.g_generateMoves(0, aiColor, -1);
+                        move = count == 0 ? -1 : engine.g_moveBuffer[0][0];
+                    }
+                    if (move >= 0) {
+                        int r = move >> 8, c = move & 255;
+                        g_makeMove(r, c, aiColor);
+                        g_finishMove(r, c, aiColor);
+                        updateStatusMsg();
                     } else {
                         g_statusMsg = "无可用落点，和棋！";
                         g_gameOver = true;
@@ -3213,6 +3243,17 @@ public class MainActivity extends Activity {
             engine.g_zobristHash ^= engine.g_zobristTable[r][c][player];
             g_lastMoveHighlight = new int[]{r, c};
             syncGomokuBoard();
+        }
+
+        private void g_finishMove(int r, int c, int player) {
+            g_currentPlayer = 3 - player;
+            if (engine.g_checkWin(engine.g_board, r, c, player)) {
+                g_statusMsg = (player == 1 ? "黑" : "白") + "棋胜利！";
+                g_gameOver = true;
+            } else if (!engine.g_hasLegalMove(g_currentPlayer)) {
+                g_statusMsg = "无可用落点，和棋！";
+                g_gameOver = true;
+            }
         }
 
         private boolean g_undoSingleMove() {
@@ -3232,10 +3273,10 @@ public class MainActivity extends Activity {
         }
 
         private void g_undoMove() {
-            int wanted = g_gameMode == 0 ? 2 : 1;
-            int pops = Math.min(wanted, g_moveHistory.size());
-            if (pops == 0) return;
-            for (int i = 0; i < pops; i++) g_undoSingleMove();
+            if (g_moveHistory.isEmpty()) return;
+            if (g_gameMode == 0 && engine.g_humanColor == 2 && g_moveHistory.size() == 1) return;
+            g_undoSingleMove();
+            if (g_gameMode == 0 && g_currentPlayer != engine.g_humanColor) g_undoSingleMove();
             updateStatusMsg();
             invalidate();
         }
@@ -3243,7 +3284,6 @@ public class MainActivity extends Activity {
         // ================= 中国象棋核心逻辑 =================
 
         private void restartXiangqi(boolean triggerAI) {
-            rollbackAfterCancel = false;
             cancelSearchOnly();
             String[] init = {
                     "rnbakabnr", ".........", ".c.....c.", "p.p.p.p.p", ".........",
@@ -3268,9 +3308,6 @@ public class MainActivity extends Activity {
             x_aiThinking = false;
             x_gameOver = false;
             x_thinkingSec = 0;
-            Arrays.fill(engine.x_ttKeys, 0L);
-            Arrays.fill(engine.x_ttDepths, (byte) 0);
-            engine.x_ttAge++;
             for (int[] killers : engine.x_killerMoves) Arrays.fill(killers, -1);
             for (int[] history : engine.x_historyTable) Arrays.fill(history, 0);
             for (int[] counter : engine.x_counterMoves) Arrays.fill(counter, -1);
@@ -3289,8 +3326,6 @@ public class MainActivity extends Activity {
             if (paused || destroyed || x_aiThinking || x_gameOver) return;
             x_aiThinking = true;
             x_thinkingSec = 0;
-            rollbackAfterCancel = false;
-            engine.x_ttAge++;
             int token = beginSearch(engine.x_timeBudgetMillis(x_aiDepth));
             updateStatusMsg();
             invalidate();
@@ -3305,51 +3340,36 @@ public class MainActivity extends Activity {
                 if (workerEngine == null) workerEngine = new BoardEngine();
                 BoardEngine search = workerEngine;
                 search.loadPosition(position);
-                search.configureSearch(session, () -> tokenStillCurrent(token) && keepThinking);
+                search.configureSearch(session, () -> tokenStillCurrent(token));
                 int bestMove = -1;
-                Throwable error = null;
+                RuntimeException error = null;
                 try {
                     bestMove = search.x_getOpeningMove();
                     if (bestMove == -1) bestMove = search.x_iterativeDeepening(requestedDepth);
-                    if (bestMove == -1) {
-                        long hash = search.x_zobristHash ^ search.x_zobristTurn[search.x_isRedTurn ? 0 : 1];
-                        int count = search.x_generateMoves(0, search.x_isRedTurn, -1, false);
-                        for (int i = 0; i < count; i++) {
-                            int candidate = search.x_moveBuffer[0][i];
-                            if (search.x_isLegalMove(search.x_board, candidate, search.x_isRedTurn)) {
-                                bestMove = candidate;
-                                break;
-                            }
-                        }
-                        search.x_pathHashes[0] = hash;
-                    }
-                } catch (Throwable t) {
-                    error = t;
+                } catch (RuntimeException failure) {
+                    error = failure;
                 }
 
                 final int chosen = bestMove;
-                final Throwable searchError = error;
-                final boolean canceledBeforePost = !tokenStillCurrent(token) || !keepThinking;
+                final RuntimeException searchError = error;
                 post(() -> deliverSearchResult(token, () -> {
-                    if (destroyed || activeSearchToken != token) return;
-                    boolean canceled = canceledBeforePost || !tokenStillCurrent(token) || !keepThinking;
                     removeCallbacks(timerRunnable);
                     x_aiThinking = false;
-                    keepThinking = false;
-                    if (canceled) {
-                        if (rollbackAfterCancel) {
-                            x_undoSingleMove();
-                            x_statusMsg = "思考已中断，已撤回刚才一步";
-                            rollbackAfterCancel = false;
-                        } else {
-                            x_statusMsg = "思考已中断";
-                        }
-                        invalidate();
-                        return;
-                    }
                     if (searchError != null) searchError.printStackTrace();
-                    if (chosen != -1 && engine.x_isLegalMove(engine.x_board, chosen, engine.x_isRedTurn)) {
-                        x_makeMove(engine.x_sr(chosen), engine.x_sc(chosen), engine.x_er(chosen), engine.x_ec(chosen));
+                    int move = chosen;
+                    if (move < 0 || !engine.x_isLegalMove(engine.x_board, move, engine.x_isRedTurn)) {
+                        move = -1;
+                        int count = engine.x_generateMoves(0, engine.x_isRedTurn, -1, false);
+                        for (int i = 0; i < count; i++) {
+                            int candidate = engine.x_moveBuffer[0][i];
+                            if (engine.x_kingSafeAfterPseudoMove(engine.x_board, candidate, engine.x_isRedTurn)) {
+                                move = candidate;
+                                break;
+                            }
+                        }
+                    }
+                    if (move >= 0) {
+                        x_makeMove(engine.x_sr(move), engine.x_sc(move), engine.x_er(move), engine.x_ec(move));
                         if (engine.x_checkGameOver(engine.x_board, engine.x_isRedTurn)) {
                             boolean inCheck = engine.x_isInCheck(engine.x_board, engine.x_isRedTurn);
                             x_statusMsg = inCheck
@@ -3416,10 +3436,8 @@ public class MainActivity extends Activity {
         }
 
         private void x_undoMove() {
-            int wanted = x_gameMode == 0 ? 2 : 1;
-            int pops = Math.min(wanted, engine.x_moveHistory.size());
-            if (pops == 0) return;
-            for (int i = 0; i < pops; i++) x_undoSingleMove();
+            if (!x_undoSingleMove()) return;
+            if (x_gameMode == 0 && !engine.x_isRedTurn) x_undoSingleMove();
             updateStatusMsg();
             invalidate();
         }
@@ -3736,17 +3754,20 @@ public class MainActivity extends Activity {
         }
 
         private void requestAiInterrupt() {
+            // Complete cancellation on the UI thread even if the worker has not started.
             if (currentGameType == 0 && g_aiThinking) {
-                rollbackAfterCancel = !g_moveHistory.isEmpty()
-                        && g_moveHistory.get(g_moveHistory.size() - 1)[2] == engine.g_humanColor;
-                g_statusMsg = "正在中断思考...";
+                if (g_moveHistory.isEmpty()) return; // AI owns the opening move.
                 cancelSearchOnly();
+                g_aiThinking = false;
+                g_undoSingleMove();
+                g_statusMsg = "思考已中断，已撤回刚才一步";
             } else if (currentGameType == 1 && x_aiThinking) {
-                // AI 是黑方思考时，当前仍为黑方，最后一步通常是玩家红方。
-                rollbackAfterCancel = !engine.x_moveHistory.isEmpty();
-                x_statusMsg = "正在中断思考...";
                 cancelSearchOnly();
+                x_aiThinking = false;
+                x_undoSingleMove();
+                x_statusMsg = "思考已中断，已撤回刚才一步";
             }
+            removeCallbacks(timerRunnable);
             invalidate();
         }
 
@@ -3862,6 +3883,7 @@ public class MainActivity extends Activity {
                     switchBtnX + switchBtnW, switchBtnY + switchBtnH)) {
                 if (!g_aiThinking && !x_aiThinking) {
                     currentGameType = 1 - currentGameType;
+                    resumePendingAiIfNeeded();
                     updateStatusMsg();
                     invalidate();
                 }
@@ -3925,14 +3947,9 @@ public class MainActivity extends Activity {
             }
             int movedPlayer = g_currentPlayer;
             g_makeMove(r, c, movedPlayer);
-            if (engine.g_checkWin(engine.g_board, r, c, movedPlayer)) {
-                g_statusMsg = (movedPlayer == 1 ? "黑" : "白") + "棋胜利！";
-                g_gameOver = true;
-            } else {
-                g_currentPlayer = 3 - g_currentPlayer;
-                updateStatusMsg();
-                if (g_gameMode == 0) triggerGomokuAiMove();
-            }
+            g_finishMove(r, c, movedPlayer);
+            updateStatusMsg();
+            if (!g_gameOver && g_gameMode == 0) triggerGomokuAiMove();
             invalidate();
         }
 
@@ -4069,6 +4086,8 @@ public class PokerActivity extends Activity {
         private static final int STATE_PLAYING = 2;
         private static final int STATE_GAME_OVER = 3;
 
+        private final Path diamond = new Path();
+        private final Paint.FontMetrics textMetrics = new Paint.FontMetrics();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Random random = new Random();
@@ -4133,12 +4152,13 @@ public class PokerActivity extends Activity {
             @Override
             public void run() {
                 if (!aiThinking || paused) return;
-                aiCountdownSeconds = searchSession == null ? 0
-                        : (int) ((searchSession.remainingMillis() + 999L) / 1000L);
-                invalidate();
-                if (aiThinking && aiCountdownSeconds > 0) {
-                    handler.postDelayed(this, 250L);
+                long remaining = searchSession == null ? 0L : searchSession.remainingMillis();
+                int seconds = (int) ((remaining + 999L) / 1000L);
+                if (seconds != aiCountdownSeconds) {
+                    aiCountdownSeconds = seconds;
+                    invalidate();
                 }
+                if (remaining > 0) handler.postDelayed(this, (remaining - 1L) % 1000L + 1L);
             }
         };
 
@@ -4287,10 +4307,11 @@ public class PokerActivity extends Activity {
             drawActionButtons(canvas);
             drawMessage(canvas);
             if (showCounter) drawCounter(canvas);
-            if (System.currentTimeMillis() < comboShowUntil) {
+            long remaining = comboShowUntil - android.os.SystemClock.uptimeMillis();
+            if (remaining > 0) {
                 drawCenteredText(canvas, comboShowText, width / 2f, height * 0.26f,
                         height * 0.055f, 0xFFFFD85A, true);
-                postInvalidateDelayed(60L);
+                postInvalidateDelayed(remaining);
             }
         }
 
@@ -4370,7 +4391,6 @@ public class PokerActivity extends Activity {
             humanCardRects.clear();
             humanRectCards.clear();
             ArrayList<Card> hand = hands[0];
-            hand.sort(CARD_COMPARATOR);
             int n = hand.size();
             if (n == 0) return;
             float maxSpan = width * 0.73f;
@@ -4404,7 +4424,7 @@ public class PokerActivity extends Activity {
         private void drawActionButtons(Canvas canvas) {
             float bh = actionButtonHeight();
             float y = actionButtonTop();
-            if (state == STATE_BIDDING && currentTurn == 0) {
+            if (state == STATE_BIDDING && bidTurns < 3 && currentTurn == 0) {
                 float bw = width * 0.105f, gap = width * 0.014f;
                 float total = bw * 4 + gap * 3;
                 float sx = width / 2f - total / 2f;
@@ -4463,9 +4483,8 @@ public class PokerActivity extends Activity {
         }
 
         private RectF drawCard(Canvas canvas, Card card, float x, float y, float cw, float ch, boolean glow) {
-            RectF shadow = new RectF(x + dp(4), y + dp(5), x + cw + dp(4), y + ch + dp(5));
             paint.setColor(0x55000000);
-            canvas.drawRoundRect(shadow, dp(8), dp(8), paint);
+            canvas.drawRoundRect(x + dp(4), y + dp(5), x + cw + dp(4), y + ch + dp(5), dp(8), dp(8), paint);
             RectF rect = new RectF(x, y, x + cw, y + ch);
             paint.setColor(card.selected ? 0xFFFFF4C7 : 0xFFFAFAF7);
             canvas.drawRoundRect(rect, dp(8), dp(8), paint);
@@ -4493,18 +4512,15 @@ public class PokerActivity extends Activity {
         }
 
         private void drawCardBack(Canvas canvas, float x, float y, float cw, float ch) {
-            RectF rect = new RectF(x, y, x + cw, y + ch);
             paint.setColor(0xFF194F8A);
-            canvas.drawRoundRect(rect, dp(6), dp(6), paint);
+            canvas.drawRoundRect(x, y, x + cw, y + ch, dp(6), dp(6), paint);
             stroke.setColor(Color.WHITE);
             stroke.setStrokeWidth(dp(1.5f));
-            canvas.drawRoundRect(rect, dp(6), dp(6), stroke);
-            RectF inner = new RectF(x + cw * 0.12f, y + ch * 0.10f,
-                    x + cw * 0.88f, y + ch * 0.90f);
+            canvas.drawRoundRect(x, y, x + cw, y + ch, dp(6), dp(6), stroke);
             stroke.setColor(0xFF86BCEB);
-            canvas.drawRoundRect(inner, dp(4), dp(4), stroke);
+            canvas.drawRoundRect(x + cw * 0.12f, y + ch * 0.10f, x + cw * 0.88f, y + ch * 0.90f, dp(4), dp(4), stroke);
             paint.setColor(0xFF86BCEB);
-            Path diamond = new Path();
+            diamond.rewind();
             diamond.moveTo(x + cw * 0.5f, y + ch * 0.28f);
             diamond.lineTo(x + cw * 0.72f, y + ch * 0.5f);
             diamond.lineTo(x + cw * 0.5f, y + ch * 0.72f);
@@ -4534,8 +4550,8 @@ public class PokerActivity extends Activity {
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(android.graphics.Typeface.create("sans",
                     bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
-            Paint.FontMetrics fm = paint.getFontMetrics();
-            canvas.drawText(text, cx, cy - (fm.ascent + fm.descent) / 2f, paint);
+            paint.getFontMetrics(textMetrics);
+            canvas.drawText(text, cx, cy - (textMetrics.ascent + textMetrics.descent) / 2f, paint);
         }
 
         @Override
@@ -4568,7 +4584,7 @@ public class PokerActivity extends Activity {
             }
             if (aiThinking) return true;
 
-            if (state == STATE_BIDDING && currentTurn == 0) {
+            if (state == STATE_BIDDING && bidTurns < 3 && currentTurn == 0) {
                 for (int i = 0; i < 4; i++) {
                     if (bidBtns[i].contains(x, y)) {
                         if (i > 0 && i <= highestBid) {
@@ -4640,6 +4656,7 @@ public class PokerActivity extends Activity {
             restoredBudgetMillis = -1L;
             handler.removeCallbacks(redealRunnable);
             handler.removeCallbacks(gameOverRunnable);
+            comboShowUntil = 0L;
             aiThinking = false;
             stopAiCountdown();
             for (ArrayList<Card> hand : hands) hand.clear();
@@ -4666,7 +4683,7 @@ public class PokerActivity extends Activity {
         }
 
         private void handleBid(int player, int bid) {
-            if (state != STATE_BIDDING || player != currentTurn) return;
+            if (state != STATE_BIDDING || bidTurns >= 3 || player != currentTurn) return;
             bidTurns++;
             if (bid > highestBid) {
                 highestBid = bid;
@@ -4708,7 +4725,7 @@ public class PokerActivity extends Activity {
         }
 
         private void maybeScheduleAi() {
-            if (paused || destroyed) return;
+            if (paused || destroyed || (state == STATE_BIDDING && bidTurns >= 3)) return;
             if ((state != STATE_BIDDING && state != STATE_PLAYING) || currentTurn == 0 || aiThinking) return;
             int token = aiToken.incrementAndGet();
             aiThinking = true;
@@ -4724,12 +4741,11 @@ public class PokerActivity extends Activity {
             final int acting = currentTurn;
             final int selectedDifficulty = difficulty;
             final int bidToBeat = highestBid;
+            ArrayList<Card> own = new ArrayList<>(hands[acting]);
             @SuppressWarnings("unchecked")
-            ArrayList<Card>[] allHands = new ArrayList[]{
-                    new ArrayList<>(hands[0]),
-                    new ArrayList<>(hands[1]),
-                    new ArrayList<>(hands[2])
-            };
+            List<Card>[] allHands = selectedDifficulty == AiEngine.OMNISCIENT
+                    ? new List[]{new ArrayList<>(hands[0]), new ArrayList<>(hands[1]), new ArrayList<>(hands[2])}
+                    : null;
             ArrayList<Card> bottomSnapshot = new ArrayList<>(bottomCards);
 
             if (state == STATE_BIDDING) {
@@ -4738,7 +4754,7 @@ public class PokerActivity extends Activity {
                     ai.setHumanPlayer(0);
                     ai.setSession(session);
                     ai.setCancellation(() -> token == aiToken.get());
-                    int bid = ai.bid(acting, allHands[acting], bidToBeat,
+                    int bid = ai.bid(acting, own, bidToBeat,
                             selectedDifficulty, allHands, bottomSnapshot);
                     handler.post(() -> deliverSearchResult(token, () -> {
                         if (token != aiToken.get() || state != STATE_BIDDING || currentTurn != acting) return;
@@ -4749,7 +4765,6 @@ public class PokerActivity extends Activity {
                 });
             } else {
                 long deadline = session.deadlineNanos;
-                ArrayList<Card> own = new ArrayList<>(hands[acting]);
                 ArrayList<Card> played = new ArrayList<>(playedCards);
                 int[] remains = {hands[0].size(), hands[1].size(), hands[2].size()};
                 Combo tableCopy = tableCombo == null ? null
@@ -4767,7 +4782,7 @@ public class PokerActivity extends Activity {
                     try {
                         result = ai.choosePlay(acting, own, tableCopy, last, passes, ll,
                                 remains, played, bottomSnapshot,
-                                selectedDifficulty == AiEngine.OMNISCIENT ? allHands : null,
+                                allHands,
                                 selectedDifficulty, deadline);
                     } catch (RuntimeException failure) {
                         android.util.Log.e("PokerAI", "Search failed; use legal fallback", failure);
@@ -4824,7 +4839,10 @@ public class PokerActivity extends Activity {
         void restoreState(Bundle saved) {
             if (!saved.containsKey("p_state")) return;
             ArrayList<Card> deck = AiEngine.fullDeck();
-            for (int i = 0; i < 3; i++) restoreCards(saved, "p_hand" + i, hands[i], deck);
+            for (int i = 0; i < 3; i++) {
+                restoreCards(saved, "p_hand" + i, hands[i], deck);
+                hands[i].sort(CARD_COMPARATOR);
+            }
             restoreCards(saved, "p_bottom", bottomCards, deck);
             restoreCards(saved, "p_table", tableCards, deck);
             restoreCards(saved, "p_played", playedCards, deck);
@@ -4886,7 +4904,7 @@ public class PokerActivity extends Activity {
             passCount = 0;
             playedCards.addAll(cards);
             comboShowText = DoudizhuRules.typeName(combo);
-            comboShowUntil = System.currentTimeMillis() + 1_100L;
+            comboShowUntil = android.os.SystemClock.uptimeMillis() + 1_100L;
             message = playerName(player) + "出了" + comboShowText;
             clearSelection();
             if (hands[player].isEmpty()) {
@@ -5136,6 +5154,13 @@ final class PokerGame {
         return Integer.compare(a.suit, b.suit);
     };
 
+    // Three bits per rank encode its multiplicity exactly, regardless of suit or order.
+    private static long rankKey(List<Card> cards) {
+        long key = 0;
+        for (Card card : cards) key += 1L << ((card.rank - 3) * 3);
+        return key;
+    }
+
     static final class DoudizhuRules {
         private DoudizhuRules() {}
 
@@ -5207,6 +5232,9 @@ final class PokerGame {
             for (int start = 3; start <= 14; start++) {
                 for (int end = start + 1; end <= 14; end++) {
                     int k = end - start + 1;
+                    if (3 * k > n) break;
+                    if (counts[end] < 3 || counts[start] < 3) break;
+                    if (n != 3 * k && n != 4 * k && n != 5 * k) continue;
                     boolean body = true;
                     for (int r = start; r <= end; r++) {
                         if (counts[r] < 3) { body = false; break; }
@@ -5299,7 +5327,7 @@ final class PokerGame {
             for (Card c : hand) { counts[c.rank]++; byRank[c.rank].add(c); }
             for (int r = 3; r <= 17; r++) byRank[r].sort(CARD_COMPARATOR);
 
-            Set<String> dedupe = new HashSet<>();
+            Set<Long> dedupe = new HashSet<>();
             Combo whole = parse(hand);
             if (whole.valid() && (table == null || beats(whole, table))) add(result, dedupe, hand, limit);
             for (int rank = 3; rank <= 15; rank++) if (counts[rank] == 4) {
@@ -5315,16 +5343,6 @@ final class PokerGame {
                 generateAllBase(result, dedupe, counts, byRank, limit);
             } else {
                 generateSameType(result, dedupe, counts, byRank, table, limit);
-                if (table.type != Combo.ROCKET && table.type != Combo.BOMB) {
-                    for (int r = 3; r <= 15; r++) if (counts[r] == 4) add(result, dedupe, byRank[r], limit);
-                } else if (table.type == Combo.BOMB) {
-                    for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] == 4) add(result, dedupe, byRank[r], limit);
-                }
-                if (counts[16] == 1 && counts[17] == 1) {
-                    ArrayList<Card> rocket = new ArrayList<>();
-                    rocket.add(byRank[16].get(0)); rocket.add(byRank[17].get(0));
-                    add(result, dedupe, rocket, limit);
-                }
             }
             if (table != null) result.removeIf(p -> !beats(p.combo, table));
             result.sort((a, b) -> {
@@ -5336,53 +5354,49 @@ final class PokerGame {
             return result;
         }
 
-        private static void generateAllBase(ArrayList<Play> out, Set<String> seen, int[] counts,
+        private static void generateAllBase(ArrayList<Play> out, Set<Long> seen, int[] counts,
                                             ArrayList<Card>[] byRank, int limit) {
-            for (int r = 3; r <= 17; r++) if (counts[r] >= 1) add(out, seen, byRank[r].subList(0, 1), limit);
-            for (int r = 3; r <= 15; r++) if (counts[r] >= 2) add(out, seen, byRank[r].subList(0, 2), limit);
+            for (int r = 3; r <= 17; r++) if (counts[r] >= 1) addKnown(out, seen, byRank[r].subList(0, 1), Combo.SINGLE, r, 1, limit);
+            for (int r = 3; r <= 15; r++) if (counts[r] >= 2) addKnown(out, seen, byRank[r].subList(0, 2), Combo.PAIR, r, 1, limit);
             for (int r = 3; r <= 15; r++) if (counts[r] >= 3) {
-                add(out, seen, byRank[r].subList(0, 3), limit);
+                addKnown(out, seen, byRank[r].subList(0, 3), Combo.TRIO, r, 1, limit);
                 for (int k = 3; k <= 17; k++) if (k != r && counts[k] >= 1) {
-                    ArrayList<Card> p = take(byRank, r, 3); p.add(byRank[k].get(0)); add(out, seen, p, limit);
+                    ArrayList<Card> p = take(byRank, r, 3); p.add(byRank[k].get(0)); addKnown(out, seen, p, Combo.TRIO_SINGLE, r, 1, limit);
                 }
                 for (int k = 3; k <= 15; k++) if (k != r && counts[k] >= 2) {
-                    ArrayList<Card> p = take(byRank, r, 3); p.addAll(byRank[k].subList(0, 2)); add(out, seen, p, limit);
+                    ArrayList<Card> p = take(byRank, r, 3); p.addAll(byRank[k].subList(0, 2)); addKnown(out, seen, p, Combo.TRIO_PAIR, r, 1, limit);
                 }
             }
             generateStraights(out, seen, counts, byRank, 1, 5, 12, -1, limit);
             generateStraights(out, seen, counts, byRank, 2, 3, 10, -1, limit);
             generateAirplanes(out, seen, counts, byRank, -1, -1, 0, limit);
-            generateFourWith(out, seen, counts, byRank, -1, limit);
-            for (int r = 3; r <= 15; r++) if (counts[r] == 4) add(out, seen, byRank[r], limit);
-            if (counts[16] == 1 && counts[17] == 1) {
-                ArrayList<Card> rocket = new ArrayList<>();
-                rocket.add(byRank[16].get(0)); rocket.add(byRank[17].get(0)); add(out, seen, rocket, limit);
-            }
+            generateFourWith(out, seen, counts, byRank, -1, 2, limit);
+
         }
 
-        private static void generateSameType(ArrayList<Play> out, Set<String> seen, int[] counts,
+        private static void generateSameType(ArrayList<Play> out, Set<Long> seen, int[] counts,
                                              ArrayList<Card>[] byRank, Combo table, int limit) {
             switch (table.type) {
                 case Combo.SINGLE:
-                    for (int r = table.mainRank + 1; r <= 17; r++) if (counts[r] >= 1) add(out, seen, byRank[r].subList(0, 1), limit);
+                    for (int r = table.mainRank + 1; r <= 17; r++) if (counts[r] >= 1) addKnown(out, seen, byRank[r].subList(0, 1), Combo.SINGLE, r, 1, limit);
                     break;
                 case Combo.PAIR:
-                    for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] >= 2) add(out, seen, byRank[r].subList(0, 2), limit);
+                    for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] >= 2) addKnown(out, seen, byRank[r].subList(0, 2), Combo.PAIR, r, 1, limit);
                     break;
                 case Combo.TRIO:
-                    for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] >= 3) add(out, seen, byRank[r].subList(0, 3), limit);
+                    for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] >= 3) addKnown(out, seen, byRank[r].subList(0, 3), Combo.TRIO, r, 1, limit);
                     break;
                 case Combo.TRIO_SINGLE:
                     for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] >= 3) {
                         for (int k = 3; k <= 17; k++) if (k != r && counts[k] >= 1) {
-                            ArrayList<Card> p = take(byRank, r, 3); p.add(byRank[k].get(0)); add(out, seen, p, limit);
+                            ArrayList<Card> p = take(byRank, r, 3); p.add(byRank[k].get(0)); addKnown(out, seen, p, Combo.TRIO_SINGLE, r, 1, limit);
                         }
                     }
                     break;
                 case Combo.TRIO_PAIR:
                     for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] >= 3) {
                         for (int k = 3; k <= 15; k++) if (k != r && counts[k] >= 2) {
-                            ArrayList<Card> p = take(byRank, r, 3); p.addAll(byRank[k].subList(0, 2)); add(out, seen, p, limit);
+                            ArrayList<Card> p = take(byRank, r, 3); p.addAll(byRank[k].subList(0, 2)); addKnown(out, seen, p, Combo.TRIO_PAIR, r, 1, limit);
                         }
                     }
                     break;
@@ -5401,39 +5415,39 @@ final class PokerGame {
                     break;
                 case Combo.FOUR_TWO_SINGLE:
                 case Combo.FOUR_TWO_PAIR:
-                    generateFourWith(out, seen, counts, byRank, table.type, limit);
-                    out.removeIf(p -> p.combo.mainRank <= table.mainRank);
+                    generateFourWith(out, seen, counts, byRank, table.type, table.mainRank, limit);
                     break;
                 case Combo.BOMB:
-                    for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] == 4) add(out, seen, byRank[r], limit);
-                    break;
+                    break; // Bombs and rocket were already added.
                 default:
                     break;
             }
         }
 
-        private static void generateStraights(ArrayList<Play> out, Set<String> seen, int[] counts,
+        private static void generateStraights(ArrayList<Play> out, Set<Long> seen, int[] counts,
                                               ArrayList<Card>[] byRank, int copies,
                                               int minLen, int maxLen, int minMainExclusive, int limit) {
-            for (int start = 3; start <= 14; start++) {
-                for (int len = minLen; len <= maxLen && start + len - 1 <= 14; len++) {
-                    int end = start + len - 1;
-                    if (end <= minMainExclusive) continue;
-                    boolean ok = true;
-                    for (int r = start; r <= end; r++) if (counts[r] < copies) { ok = false; break; }
-                    if (!ok) continue;
-                    ArrayList<Card> p = new ArrayList<>();
-                    for (int r = start; r <= end; r++) p.addAll(byRank[r].subList(0, copies));
-                    add(out, seen, p, limit);
+            for (int start = 3; start + minLen - 1 <= 14 && out.size() < limit; start++) {
+                if (counts[start] < copies) continue;
+                ArrayList<Card> sequence = new ArrayList<>();
+                for (int end = start; end <= 14 && end < start + maxLen; end++) {
+                    if (counts[end] < copies) break;
+                    for (int i = 0; i < copies; i++) sequence.add(byRank[end].get(i));
+                    int length = end - start + 1;
+                    if (length >= minLen && end > minMainExclusive) {
+                        int type = copies == 1 ? Combo.STRAIGHT : Combo.PAIR_STRAIGHT;
+                        addKnown(out, seen, sequence, type, end, length, limit);
+                    }
                 }
             }
         }
 
-        private static void generateAirplanes(ArrayList<Play> out, Set<String> seen, int[] counts,
+        private static void generateAirplanes(ArrayList<Play> out, Set<Long> seen, int[] counts,
                                               ArrayList<Card>[] byRank, int requiredType,
                                               int minMainExclusive, int requiredCards, int limit) {
             for (int start = 3; start <= 13; start++) {
-                for (int end = start + 1; end <= 14; end++) {
+                if (counts[start] < 3) continue;
+                for (int end = start + 1; end <= 14 && counts[end] >= 3; end++) {
                     int k = end - start + 1;
                     if (requiredType != -1) {
                         int size = k * (requiredType == Combo.AIRPLANE ? 3
@@ -5441,9 +5455,6 @@ final class PokerGame {
                         if (size != requiredCards) continue;
                     }
                     if (end <= minMainExclusive) continue;
-                    boolean ok = true;
-                    for (int r = start; r <= end; r++) if (counts[r] < 3) { ok = false; break; }
-                    if (!ok) continue;
                     ArrayList<Card> body = new ArrayList<>();
                     for (int r = start; r <= end; r++) body.addAll(byRank[r].subList(0, 3));
                     if (requiredType == -1 || requiredType == Combo.AIRPLANE) add(out, seen, body, limit);
@@ -5456,7 +5467,6 @@ final class PokerGame {
                         for (int i = 0; i < left; i++) loose.add(byRank[r].get(i));
                         if (left >= 2 && r <= 15) pairRanks.add(r);
                     }
-                    loose.sort(CARD_COMPARATOR);
                     if ((requiredType == -1 || requiredType == Combo.AIRPLANE_SINGLE) && loose.size() >= k) {
                         addWingVariants(out, seen, body, loose, k, limit);
                     }
@@ -5468,12 +5478,12 @@ final class PokerGame {
             }
         }
 
-        private static void addWingVariants(ArrayList<Play> out, Set<String> seen, ArrayList<Card> body,
+        private static void addWingVariants(ArrayList<Play> out, Set<Long> seen, ArrayList<Card> body,
                                             ArrayList<Card> loose, int k, int limit) {
             chooseSingleWings(out, seen, body, loose, 0, k, new ArrayList<>(), limit);
         }
 
-        private static void chooseSingleWings(ArrayList<Play> out, Set<String> seen,
+        private static void chooseSingleWings(ArrayList<Play> out, Set<Long> seen,
                 ArrayList<Card> body, ArrayList<Card> loose, int start, int need,
                 ArrayList<Card> chosen, int limit) {
             if (out.size() >= limit) return;
@@ -5494,7 +5504,7 @@ final class PokerGame {
             }
         }
 
-        private static void choosePairWings(ArrayList<Play> out, Set<String> seen, ArrayList<Card> body,
+        private static void choosePairWings(ArrayList<Play> out, Set<Long> seen, ArrayList<Card> body,
                                             ArrayList<Card>[] byRank, int planeStart, int planeEnd,
                                             ArrayList<Integer> ranks, int index, int need,
                                             ArrayList<Integer> chosen, int limit) {
@@ -5517,9 +5527,9 @@ final class PokerGame {
             }
         }
 
-        private static void generateFourWith(ArrayList<Play> out, Set<String> seen, int[] counts,
-                                             ArrayList<Card>[] byRank, int requiredType, int limit) {
-            for (int four = 3; four <= 15; four++) {
+        private static void generateFourWith(ArrayList<Play> out, Set<Long> seen, int[] counts,
+                                             ArrayList<Card>[] byRank, int requiredType, int minMain, int limit) {
+            for (int four = minMain + 1; four <= 15; four++) {
                 if (counts[four] != 4) continue;
                 ArrayList<Card> rest = new ArrayList<>();
                 ArrayList<Integer> pairRanks = new ArrayList<>();
@@ -5527,10 +5537,11 @@ final class PokerGame {
                     rest.addAll(byRank[r]);
                     if (r <= 15 && counts[r] >= 2) pairRanks.add(r);
                 }
-                rest.sort(CARD_COMPARATOR);
                 if ((requiredType == -1 || requiredType == Combo.FOUR_TWO_SINGLE) && rest.size() >= 2) {
                     for (int i = 0; i < rest.size(); i++) {
+                        if (i > 0 && rest.get(i).rank == rest.get(i - 1).rank) continue;
                         for (int j = i + 1; j < rest.size(); j++) {
+                            if (j > i + 1 && rest.get(j).rank == rest.get(j - 1).rank) continue;
                             ArrayList<Card> p = take(byRank, four, 4);
                             p.add(rest.get(i)); p.add(rest.get(j));
                             add(out, seen, p, limit);
@@ -5555,17 +5566,18 @@ final class PokerGame {
             return new ArrayList<>(byRank[rank].subList(0, amount));
         }
 
-        private static void add(ArrayList<Play> out, Set<String> seen, List<Card> cards, int limit) {
+        private static void addKnown(ArrayList<Play> out, Set<Long> seen, List<Card> cards,
+                                     int type, int rank, int length, int limit) {
+            if (out.size() < limit && seen.add(rankKey(cards))) {
+                out.add(new Play(cards, new Combo(type, rank, cards.size(), length)));
+            }
+        }
+
+        private static void add(ArrayList<Play> out, Set<Long> seen, List<Card> cards, int limit) {
             if (out.size() >= limit || cards == null || cards.isEmpty()) return;
-            ArrayList<Card> copy = new ArrayList<>(cards);
-            copy.sort(CARD_COMPARATOR);
-            Combo combo = parse(copy);
-            if (!combo.valid()) return;
-            StringBuilder key = new StringBuilder();
-            key.append(combo.type).append(':');
-            for (Card c : copy) key.append(c.rank).append(',');
-            if (!seen.add(key.toString())) return;
-            out.add(new Play(copy, combo));
+            if (!seen.add(rankKey(cards))) return;
+            Combo combo = parse(cards);
+            if (combo.valid()) out.add(new Play(cards, combo));
         }
     }
 
@@ -5626,6 +5638,17 @@ final class PokerGame {
         private boolean perfectTimedOut = false;
 
 
+        private final HashMap<Long, Combo> wholeHandCache = new HashMap<>();
+        private Combo wholeHandCombo(List<Card> hand) {
+            long key = rankKey(hand);
+            Combo combo = wholeHandCache.get(key);
+            if (combo == null) {
+                combo = DoudizhuRules.parse(hand);
+                if (wholeHandCache.size() < 12_000) wholeHandCache.put(key, combo);
+            }
+            return combo;
+        }
+
         private final HashMap<Long, Integer> turnCache = new HashMap<>();
         private java.util.function.BooleanSupplier stillCurrent = () -> true;
 
@@ -5658,16 +5681,37 @@ final class PokerGame {
                     : value < -PERFECT_WIN + 128 ? value + ply : value;
         }
 
-        private long rankKey(List<Card> cards) {
-            long key = 0;
-            for (Card card : cards) key += 1L << ((card.rank - 3) * 3);
-            return key;
-        }
-
         private ArrayList<Card> afterPlay(List<Card> hand, Play play) {
             ArrayList<Card> remain = new ArrayList<>(hand);
             removeCards(remain, play.cards);
             return remain;
+        }
+
+        // A two-play exit is certain if nobody else can take the trick and the
+        // remainder is a single legal combination. Fair tiers use only public cards.
+        private Play guaranteedExit(List<Play> legal, List<Card> hand, int[][] otherRanks, int[] sizes) {
+            for (Play play : legal) {
+                if (play.cards.size() == hand.size()) return play;
+                boolean beaten = false;
+                for (int i = 0; i < sizes.length && !beaten; i++) {
+                    beaten = couldBeatWithinSize(otherRanks[i], sizes[i], play.combo);
+                }
+                if (!beaten && DoudizhuRules.parse(afterPlay(hand, play)).valid()) return play;
+            }
+            return null;
+        }
+
+        private boolean couldBeatWithinSize(int[] ranks, int size, Combo table) {
+            if (table.type == Combo.ROCKET) return false;
+            if (size >= 2 && ranks[16] > 0 && ranks[17] > 0) return true;
+            if (size >= 4) {
+                int first = table.type == Combo.BOMB ? table.mainRank + 1 : 3;
+                for (int rank = first; rank <= 15; rank++) if (ranks[rank] == 4) return true;
+            }
+            if (table.type == Combo.BOMB || size < table.cardCount) return false;
+            // The union of unseen cards is a superset of each actual hidden hand.
+            // Check ordinary combinations against that entire pool, including wings.
+            return canBeatOrdinary(ranks, table);
         }
 
         private boolean spendsPower(Play play) {
@@ -5766,6 +5810,7 @@ final class PokerGame {
                         List<Card> visibleBottom, List<Card>[] allHands,
                         int difficulty, long deadlineNanos) {
             turnCache.clear();
+            wholeHandCache.clear();
             if (difficulty == OMNISCIENT && allHands != null) {
                 return choosePerfectInfoPlay(player, allHands, table, lastPlayer,
                         passCount, landlord, deadlineNanos);
@@ -5784,6 +5829,14 @@ final class PokerGame {
                     hand, table, candidateLimit);
             if (legal.isEmpty()) return null;
             for (Play play : legal) if (play.cards.size() == hand.size()) return play;
+            int[] unseen = new int[18];
+            Arrays.fill(unseen, 3, 16, 4);
+            unseen[16] = unseen[17] = 1;
+            for (Card card : hand) unseen[card.rank]--;
+            for (Card card : played) unseen[card.rank]--;
+            int maxOther = Math.max(remainingCounts[(player + 1) % 3], remainingCounts[(player + 2) % 3]);
+            Play exit = guaranteedExit(legal, hand, new int[][]{unseen}, new int[]{maxOther});
+            if (exit != null) return exit;
             legal = openingCandidates(legal, hand, table, player, landlord, remainingCounts);
 
             boolean teammateLed = player != landlord && lastPlayer >= 0
@@ -5797,7 +5850,7 @@ final class PokerGame {
                 riskTargets.add(new Play(Collections.emptyList(), table));
             }
             long now = nowNanos();
-            boolean trivialDecision = legal.size() == 1 && !(teammateLed && table != null);
+            boolean trivialDecision = legal.size() == 1 && table == null;
             long desiredSamplingMillis;
             int sampleCount;
             if (trivialDecision) {
@@ -5931,10 +5984,8 @@ final class PokerGame {
                     && best.cards.size() < hand.size()
                     && reserveCost(hand, best, table, enemyRemain) >= 160
                     && estimateTurns(afterPlay(hand, best)) > 1;
-            if (conserveByPassing) return null;
-
-            if (teammateLed && table != null && enemyRemain > 2
-                    && remainingCounts[lastPlayer] <= 2) return null;
+            if (conserveByPassing || (teammateLed && table != null && enemyRemain > 2
+                    && remainingCounts[lastPlayer] <= 2)) return null;
 
             // 大师模式在候选筛选后，对多种可能暗牌进行短程联盟搜索。
             // 搜索结果可以明确选择“不出”，并在不同假设下混合平均表现与坏情况表现。
@@ -5946,6 +5997,8 @@ final class PokerGame {
                         difficulty, deadlineNanos);
                 if (alliance.evaluated) return alliance.play;
             }
+
+
 
             if (teammateLed && table != null) {
                 ArrayList<Card> afterBest = new ArrayList<>(hand);
@@ -6365,23 +6418,19 @@ final class PokerGame {
             ArrayList<Play> legal = generatePerfectPlays(searchHands[player], table, 2_400);
             if (legal.isEmpty()) return null;
             for (Play play : legal) if (play.cards.size() == searchHands[player].size()) return play;
-            legal = openingCandidates(legal, searchHands[player], table, player, landlord,
-                    new int[]{searchHands[0].size(), searchHands[1].size(), searchHands[2].size()});
+            int next = (player + 1) % 3, other = (player + 2) % 3;
+            Play exit = guaranteedExit(legal, searchHands[player],
+                    new int[][]{countRanks(searchHands[next]), countRanks(searchHands[other])},
+                    new int[]{searchHands[next].size(), searchHands[other].size()});
+            if (exit != null) return exit;
             orderPerfectRootPlays(legal, searchHands[player], player, landlord, table, lastPlayer);
 
             Play completedBest = legal.get(0);
             boolean teammateLed = table != null && player != landlord && lastPlayer >= 0
                     && lastPlayer != landlord && lastPlayer != player;
-            if (teammateLed && !canBeat(searchHands[landlord], table)) return null;
-            int quickBest = Integer.MIN_VALUE;
-            for (Play play : legal) {
-                int quick = perfectRootHeuristic(play, searchHands[player], player,
-                        landlord, table, lastPlayer);
-                if (quick > quickBest) {
-                    quickBest = quick;
-                    completedBest = play;
-                }
-            }
+            boolean partnerKeepsLead = teammateLed && (passCount == 1 || !canBeat(searchHands[landlord], table));
+            if (partnerKeepsLead && DoudizhuRules.parse(searchHands[lastPlayer]).valid()) return null;
+            if (partnerKeepsLead) completedBest = null;
 
             int totalCards = totalCards(searchHands);
             int maxDepth = totalCards <= 18 ? 64
@@ -6397,6 +6446,13 @@ final class PokerGame {
                 int alpha = -PERFECT_WIN - 100;
                 int beta = PERFECT_WIN + 100;
                 boolean explored = false;
+
+                if (partnerKeepsLead) {
+                    iterationBestScore = searchPerfectPass(searchHands, player, table, lastPlayer,
+                            passCount, landlord, player, depth - 1, alpha, beta, 1, deadlineNanos);
+                    explored = true;
+                    alpha = Math.max(alpha, iterationBestScore);
+                }
 
                 for (Play play : legal) {
                     if (expired(deadlineNanos)) {
@@ -6438,7 +6494,7 @@ final class PokerGame {
                     if (iterationBestScore >= PERFECT_WIN - 50) break;
                 }
 
-                if (!perfectTimedOut && table != null) {
+                if (!perfectTimedOut && table != null && !partnerKeepsLead) {
                     int passScore;
                     if (!explored) {
                         passScore = searchPerfectPass(searchHands, player, table,
@@ -6762,6 +6818,11 @@ final class PokerGame {
                             ? PERFECT_WIN - ply : -PERFECT_WIN + ply;
                 }
             }
+            Combo finish = wholeHandCombo(hands[currentPlayer]);
+            if (finish.valid() && (table == null || DoudizhuRules.beats(finish, table))) {
+                return sameTeam(currentPlayer, rootPlayer, landlord)
+                        ? PERFECT_WIN - ply : -PERFECT_WIN + ply;
+            }
             int farmerA = (landlord + 1) % 3;
             int farmerB = (landlord + 2) % 3;
             int landlordTurns = estimateTurns(hands[landlord]);
@@ -7001,11 +7062,10 @@ final class PokerGame {
         }
 
         private boolean canBeatCounts(int[] counts, int handSize, Combo table) {
-            if (counts[16] > 0 && counts[17] > 0 && table.type != Combo.ROCKET) return true;
-            if (table.type != Combo.ROCKET) {
-                int bombStart = table.type == Combo.BOMB ? table.mainRank + 1 : 3;
-                for (int r = bombStart; r <= 15; r++) if (counts[r] == 4) return true;
-            }
+            return couldBeatWithinSize(counts, handSize, table);
+        }
+
+        private boolean canBeatOrdinary(int[] counts, Combo table) {
             switch (table.type) {
                 case Combo.SINGLE:
                     for (int r = table.mainRank + 1; r <= 17; r++) if (counts[r] > 0) return true;
@@ -7018,7 +7078,7 @@ final class PokerGame {
                     return false;
                 case Combo.TRIO_SINGLE:
                     for (int r = table.mainRank + 1; r <= 15; r++) if (counts[r] >= 3) {
-                        if (handSize - counts[r] >= 1) return true;
+                        for (int k = 3; k <= 17; k++) if (k != r && counts[k] > 0) return true;
                     }
                     return false;
                 case Combo.TRIO_PAIR:
@@ -7059,7 +7119,7 @@ final class PokerGame {
                     return false;
                 case Combo.FOUR_TWO_SINGLE:
                     for (int r = table.mainRank + 1; r <= 15; r++) {
-                        if (counts[r] == 4 && handSize - 4 >= 2) return true;
+                        if (counts[r] == 4) return true; // A bare bomb already beats this table.
                     }
                     return false;
                 case Combo.FOUR_TWO_PAIR:
@@ -7094,8 +7154,12 @@ final class PokerGame {
             long key = rankKey(cards);
             Integer cached = turnCache.get(key);
             if (cached != null) return cached;
+            if (wholeHandCombo(cards).valid()) {
+                if (turnCache.size() < 12_000) turnCache.put(key, 1);
+                return 1;
+            }
             int best = heuristicTurns(cards);
-            if (cards.size() <= 10 && best > 1 && !Thread.currentThread().isInterrupted()
+            if (cards.size() <= 10 && best > 2 && !Thread.currentThread().isInterrupted()
                     && stillCurrent.getAsBoolean()) {
                 int anchor = 18;
                 for (Card card : cards) anchor = Math.min(anchor, card.rank);
@@ -7104,7 +7168,7 @@ final class PokerGame {
                     for (Card card : play.cards) if (card.rank == anchor) usesAnchor = true;
                     if (!usesAnchor) continue;
                     best = Math.min(best, 1 + estimateTurns(afterPlay(cards, play)));
-                    if (best == 1) break;
+                    if (best == 2) break; // A whole-hand finish was ruled out above.
                 }
             }
             if (turnCache.size() < 12_000) turnCache.put(key, best);
@@ -7781,6 +7845,10 @@ import java.lang.reflect.*;
 import static com.gomoku.app.PokerGame.*;
 public class EngineBenchmark {
  public static void main(String[] args) throws Exception {
+  if (args.length == 1 && args[0].equals("poker-generation")) {
+   benchmarkPokerGeneration();
+   return;
+  }
   for(int repeat=0;repeat<8;repeat++) {
    BoardEngine b=new BoardEngine();
    int[][] stones={{7,7,1},{7,8,2},{8,8,1},{6,6,2},{8,6,1},{6,8,2},{9,8,1},{5,8,2}};
@@ -7802,6 +7870,26 @@ public class EngineBenchmark {
    System.out.printf(Locale.ROOT,"run=%d gomoku_ms=%.1f move=%d xiangqi_ms=%.1f move=%d poker_order_ms=%.1f checksum=%d%n",repeat,gm,g,xm,x,pm,sum);
   }
  }
+
+    private static void benchmarkPokerGeneration() {
+        Random random = new Random(11091);
+        List<List<Card>> hands = new ArrayList<>();
+        for (int i = 0; i < 96; i++) {
+            ArrayList<Card> deck = AiEngine.fullDeck();
+            Collections.shuffle(deck, random);
+            hands.add(new ArrayList<>(deck.subList(0, 20)));
+        }
+        for (int repeat = 0; repeat < 10; repeat++) {
+            long checksum = 0, begin = System.nanoTime();
+            for (int pass = 0; pass < 10; pass++) {
+                for (List<Card> hand : hands) {
+                    checksum += DoudizhuRules.generateLegalPlays(hand, null, 1800).size();
+                }
+            }
+            System.out.printf(Locale.ROOT, "gen_ms=%.1f checksum=%d%n",
+                    (System.nanoTime() - begin) / 1e6, checksum);
+        }
+    }
 }
 '''
 
@@ -8053,6 +8141,171 @@ public final class UpgradeRegression {
     public static void main(String[] args) throws Exception {
         clocks();patternEquivalence();xiangqiEquivalence();hints();cooperation();moveCacheIdentity();humanSacrificeRegression();enginePauseResume();
         System.out.println("UPGRADE PASS: "+checks+" checks");
+    }
+}
+'''
+
+# ==================== tests/com/gomoku/app/TacticsRegression.java ====================
+FILES['tests/com/gomoku/app/TacticsRegression.java'] = r'''package com.gomoku.app;
+
+import java.util.*;
+import static com.gomoku.app.AiRegression.*;
+import static com.gomoku.app.PokerGame.*;
+
+/** Rule fixtures at the search horizon and small imperfect/perfect-information decisions. */
+public final class TacticsRegression {
+    private static void fourThreats() {
+        BoardEngine b = board();
+        for (int color = 1; color <= 2; color++) {
+            for (int[] d : b.G_DIRS) {
+                for (int[] row : b.g_board) Arrays.fill(row, 0);
+                for (int offset : new int[]{-4, -2, -1, 2}) {
+                    b.g_board[7 + offset * d[0]][7 + offset * d[1]] = color;
+                }
+                check(b.g_isForbiddenMove(b.g_board, 7, 7, color), "two distinct broken fours on one line");
+                check(b.g_legalThreatScore(7, 7, color) == 0, "illegal fork excluded from evaluation");
+                int count = b.g_generateMoves(0, color, -1);
+                for (int i = 0; i < count; i++) check(b.g_moveBuffer[0][i] != 0x707, "illegal fork excluded from search");
+                for (int[] row : b.g_board) Arrays.fill(row, 0);
+                for (int offset : new int[]{-3, -2, -1}) b.g_board[7 + offset*d[0]][7 + offset*d[1]] = color;
+                check(!b.g_isForbiddenMove(b.g_board, 7, 7, color), "two ends of one open four");
+                for (int[] row : b.g_board) Arrays.fill(row, 0);
+                for (int offset : new int[]{-4, -3, -2, 1}) b.g_board[7 + offset*d[0]][7 + offset*d[1]] = color;
+                check(!b.g_isForbiddenMove(b.g_board, 7, 7, color), "two windows share one completion cell");
+            }
+            for (int[] row : b.g_board) Arrays.fill(row, 0);
+            for (int c = 4; c <= 6; c++) b.g_board[7][c] = color;
+            int attack = b.g_findForcedTacticalMove(color);
+            check(attack == 0x703 || attack == 0x707, "legal open four forces a win without a deep search");
+            for (int c = 4; c <= 7; c++) b.g_board[11][c] = 3 - color;
+            b.g_board[11][3] = color;
+            check(b.g_findForcedTacticalMove(color) == 0xb08, "block immediate loss before creating an open four");
+            Arrays.fill(b.g_board[11], 0);
+            for (int c = 4; c <= 7; c++) b.g_board[7][c] = color;
+            int defender = 3 - color;
+            b.g_humanColor = color;
+            b.recomputeHashes();
+            int q = b.g_tacticalQuiesce(-2_000_000, 2_000_000, defender, 3, BoardEngine.G_TACTICAL_Q_DEPTH);
+            check(q == -BoardEngine.G_WIN_SCORE + 4, "two open winning points lose even on last quiet ply");
+            for (int c = 4; c <= 7; c++) b.g_board[4][c] = defender;
+            b.recomputeHashes();
+            q = b.g_tacticalQuiesce(-2_000_000, 2_000_000, defender, 3, BoardEngine.G_TACTICAL_Q_DEPTH);
+            check(q == BoardEngine.G_WIN_SCORE - 3, "immediate win outranks both opponent winning points");
+        }
+    }
+
+    private static void xiangqi() {
+        BoardEngine b = board();
+        int[] map = new int[90];
+        b.x_board[9][4] = 'K';
+        b.x_board[6][4] = 'R';
+        b.x_addPieceAttacks(b.x_board, 9, 4, map);
+        check(map[6*9 + 4] == 0, "distant rook not defended by king");
+        Arrays.fill(map, 0);
+        b.x_board[6][4] = '.';
+        b.x_board[8][4] = 'R';
+        b.x_addPieceAttacks(b.x_board, 9, 4, map);
+        check(map[8*9 + 4] == 1, "single adjacent defender counted once");
+        Arrays.fill(map, 0);
+        b.x_board[8][4] = '.';
+        b.x_board[0][4] = 'k';
+        b.x_addPieceAttacks(b.x_board, 9, 4, map);
+        check(map[4] == 1, "true flying-general attack retained");
+
+        for (char[] row : b.x_board) Arrays.fill(row, '.');
+        b.x_board[0][3] = 'k';
+        b.x_board[9][4] = 'K';
+        b.x_board[9][5] = 'r';
+        b.recomputeHashes();
+        long hash = b.x_zobristHash ^ b.x_zobristTurn[0];
+        int staticValue = b.x_sideEval(true, 0, hash);
+        int withEvasion = b.x_quiesce(-2_000_000, 2_000_000, true, 18);
+        check(withEvasion > staticValue + 500, "in-check horizon sees the free checking rook");
+        check(b.x_board[9][5] == 'r' && b.x_board[9][4] == 'K', "evasion restores the board");
+        b.x_positionHistory.clear();
+        b.x_positionHistory.add(hash); b.x_positionHistory.add(hash); b.x_positionHistory.add(hash);
+        b.x_pathHashes[0] = hash;
+        check(b.x_isRepetition(hash, 0), "genuine third occurrence");
+        b.x_pathHashes[1] = hash; b.x_pathMoves[1] = -1;
+        check(!b.x_isRepetition(hash, 1), "null move cannot claim history draw");
+
+        String[] opening = {"rnbakabnr",".........",".c.....c.","p.p.p.p.p",".........",
+                ".........","P.P.P.P.P",".C.....C.",".........","RNBAKABNR"};
+        for (int r = 0; r < 10; r++) b.x_board[r] = opening[r].toCharArray();
+        check(perft(b, true, 3) == 79_666, "three-ply opening perft");
+        Random rng = new Random(701);
+        boolean red = true;
+        for (int step = 0; step < 150; step++) {
+            for (boolean attacker : new boolean[]{true, false}) {
+                b.x_buildAttackMap(b.x_board, attacker, map);
+                for (int r = 0; r < 10; r++) for (int c = 0; c < 9; c++) {
+                    if (b.x_board[r][c] == (attacker ? 'k' : 'K')) {
+                        check((map[9*r+c] > 0) == b.x_isInCheck(b.x_board, !attacker), "attack map agrees with independent king check");
+                    }
+                }
+            }
+            int n = b.x_generateMoves(0, red, -1, false), legal = 0;
+            int[] moves = new int[n];
+            for (int i = 0; i < n; i++) {
+                int move = b.x_moveBuffer[0][i];
+                if (b.x_isLegalMove(b.x_board, move, red)) moves[legal++] = move;
+            }
+            if (legal == 0) break;
+            b.x_applySearchMove(moves[rng.nextInt(legal)]);
+            red = !red;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void poker() {
+        ArrayList<Card>[] hands = new ArrayList[]{cards(3,4), cards(7,7,8,8), cards(13,14,15)};
+        Combo table = DoudizhuRules.parse(cards(5,5));
+        oracleCache.clear();
+        check(oracleAfter(hands, null, 1, 2, table, 0, 0) == 1, "passing loses to landlord");
+        for (int mode = 0; mode <= 3; mode++) {
+            AiEngine ai = new AiEngine();
+            ai.setHumanPlayer(0);
+            Play play = choose(ai, hands, 1, 2, table, 0, 0, mode, 500);
+            check(play != null && play.combo.type == Combo.PAIR, "take the trick to finish in two plays");
+            check(oracleAfter(hands, play, 1, 2, table, 0, 0) == -1, "farmers win after taking control");
+        }
+
+        for (Combo fourWith : new Combo[]{DoudizhuRules.parse(cards(9,9,9,9,3,4)),
+                DoudizhuRules.parse(cards(9,9,9,9,3,3,4,4))}) {
+            ArrayList<Card> holding = cards(5,5,5,5,8,12);
+            for (int limit : new int[]{1, 800}) {
+                ArrayList<Play> replies = DoudizhuRules.generateLegalPlays(holding, fourWith, limit);
+                check(replies.size() == 1 && replies.get(0).combo.type == Combo.BOMB,
+                        "a lower bare bomb beats four with attachments, including under a cap");
+            }
+        }
+
+        Random rng = new Random(841291);
+        AiEngine ai = new AiEngine();
+        for (int i = 0; i < 280; i++) {
+            ArrayList<Card> deck = AiEngine.fullDeck();
+            Collections.shuffle(deck, rng);
+            int cursor = 0;
+            for (int p = 0; p < 3; p++) {
+                int end = cursor + 2 + rng.nextInt(3);
+                hands[p] = new ArrayList<>(deck.subList(cursor, end));
+                cursor = end;
+            }
+            int turn = rng.nextInt(3), landlord = rng.nextInt(3);
+            int passes = rng.nextInt(2), last = (turn + 2 - passes) % 3;
+            Combo single = DoudizhuRules.parse(deck.subList(cursor, cursor + 1));
+            oracleCache.clear();
+            int expected = oracle(hands, turn, landlord, single, last, passes);
+            Play move = choose(ai, hands, turn, landlord, single, last, passes, AiEngine.OMNISCIENT, 1500);
+            check(oracleAfter(hands, move, turn, landlord, single, last, passes) == expected,
+                    "complete minimax result for small response position " + i);
+        }
+    }
+    public static void main(String[] args) {
+        fourThreats();
+        xiangqi();
+        poker();
+        section("Tactical horizon, same-axis forks, king attack maps, public exits and 280 response endgames");
     }
 }
 '''
@@ -8678,7 +8931,7 @@ def generate(output):
         (drawable / "app_icon.png").unlink(missing_ok=True)
         (drawable / "app_icon.xml").write_text(FALLBACK_ICON, encoding="utf-8")
     print("已生成完整工程：" + str(output))
-    print("版本 1.10.0 (12)，透视 26 秒；含源码、规则回归测试与更新记录。")
+    print("版本 1.11.0 (13)，透视 26 秒；含源码、规则回归测试与更新记录。")
 
 
 if __name__ == "__main__":
