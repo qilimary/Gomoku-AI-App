@@ -545,7 +545,7 @@ APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。Android Studio 也可�
 
 - 大厅采用四个棋类入口和一个横向牌桌入口。人机与同屏对战均可离线运行。包名仍为 `com.gomoku.app`。可保留原图标文件，也可在项目根目录提供优先使用的 `棋牌多合一.png`。
 - 井字棋和对角棋都支持双人或人机、切换先手、悔棋和续局。人机只有简单与困难两档。简单档每步有 60% 的概率直接随机走合法棋，另外 40% 和困难档一样选择最优着。
-- 对角棋开局双方各三子分居上下两排。棋盘为白色，浅色对角线标记获胜方向。每步沿横竖线移动一格，不可跳子。占满一条对角线或堵死对手获胜。相同行棋方的同一局面出现三次或走满 256 步判和。
+- 对角棋开局双方各三子分居上下两排。棋盘为白色，横竖线与对角线均为移动路线。每步沿线移动一格，不可跳子或吃子。占满一条对角线或堵死对手获胜。相同行棋方的同一局面出现三次或走满 256 步判和。
 - 中国象棋右上角喇叭可关闭或开启选子、落子和吃子声，音色偏低，收音更短。斗地主点击提示时有轻柔双响，右上角喇叭可单独切换，两种设置自动保存。提示和计时已精简，按钮新增约 238 毫秒的局部水波纹。
 
 ## 1.12.0 更新
@@ -9856,7 +9856,7 @@ import java.util.Random;
 final class MiniGame {
     static final int MASK = 511, START = 448 | (7 << 9), MATE = 100;
     static final int[] LINES = {273,84,7,56,448,73,146,292};
-    static final int[] NEIGHBOURS = {10,21,34,81,170,276,136,336,160};
+    static final int[] NEIGHBOURS = {26,21,50,81,495,276,152,336,176};
     static final int DRAW = 2, LIVE = -1;
     final boolean diagonal;
     boolean local, easy, cpuOpens;
@@ -10097,9 +10097,9 @@ final class MiniView extends Page {
                 a.line(bx,by+j*spacing,bx+spacing*2,by+j*spacing,3,0xFFC4D1DF);
                 a.line(bx+j*spacing,by,bx+j*spacing,by+2*spacing,3,0xFFC4D1DF);
             }
-            // Only orthogonal moves are legal. The lighter lines mark both winning axes.
-            a.line(x(0),y(0),x(8),y(8),2.6f,0xFFD8E1EC);
-            a.line(x(2),y(2),x(6),y(6),2.6f,0xFFD8E1EC);
+            // All drawn segments are legal movement paths; diagonal axes also determine wins.
+            a.line(x(0),y(0),x(8),y(8),3,0xFFC4D1DF);
+            a.line(x(2),y(2),x(6),y(6),3,0xFFC4D1DF);
             for(int i=0;i<9;i++){
                 boolean legal=g.selected>=0 && (MiniGame.NEIGHBOURS[g.selected]&MiniGame.empty(g.pos)&1<<i)!=0;
                 if(legal){a.dot(x(i),y(i),19,0x23369A89);a.ring(x(i),y(i),18,2,TEAL);}
@@ -10147,7 +10147,7 @@ final class MiniView extends Page {
             segment(3,"简单",24,y2,94,bh,g.easy);
             segment(4,"困难",126,y2,94,bh,!g.easy);
             button(5,g.cpuOpens?"电脑先手 ⇌":"我先手 ⇌",228,y2,148,bh,TINT,INK,14);
-        } else a.text(diagonal?"横竖移一步，斜线三连或堵死对方获胜":"横、竖或斜线三连获胜",200,y2+bh/2,14,MUTED,false);
+        } else a.text(diagonal?"沿线移一步，斜线三连或堵死对方获胜":"横、竖或斜线三连获胜",200,y2+bh/2,14,MUTED,false);
         button(g.canUndo()?6:-1,"悔棋",24,y3,108,bh,TINT,g.canUndo()?INK:0xFF91A1B4,15);
         button(7,g.result<0?"重玩":"再来一局",140,y3,120,bh,NAVY,WHITE,15);
         button(90,"大厅",268,y3,108,bh,TINT,INK,15);
@@ -10162,7 +10162,7 @@ final class MiniView extends Page {
         if(id==90){back();return;}
         if(id==91){
             dialog(diagonal?"对角棋":"井字棋",(diagonal?
-                "黑方先走。人机对战时自己的棋子在下方。点自己的棋子，再点相邻空位。每次只沿横线或竖线走一步，不能跳子。较浅的对角线标记获胜方向，不能斜走。\n\n先占满一条对角线，或让对手无路可走就获胜。相同行棋方和棋局出现三次，或走满 256 步，判和。":
+                "黑方先走。人机对战时自己的棋子在下方。点自己的棋子，再点相邻空位。每次沿棋盘横线、竖线或对角线走一步，只能走到相邻空位，不能跳子或吃子。对角线也标记获胜方向。\n\n先占满一条对角线，或让对手无路可走就获胜。相同行棋方和棋局出现三次，或走满 256 步，判和。":
                 "先手用叉，后手用圈。每回合选择一个空格，横、竖或对角线先连成三个即获胜，填满未连成即和棋。")
                 +"\n\n困难档每步使用完整求解。简单档每步有 60% 概率随机走一手合法棋，其余使用相同求解。切换难度不会重开。",null,null);
         }else if(id==3||id==4){
@@ -10203,9 +10203,13 @@ public final class ArcadeRegression {
         for(int to=0;to<9;to++)if((occupied&(1<<to))==0){
             if(!slide)a[k++]=to;
             else for(int from=0;from<9;from++)if((p&(1<<from))!=0 &&
-                    Math.abs(to/3-from/3)+Math.abs(to%3-from%3)==1)a[k++]=16*(from+1)+to;
+                    adjacent(from,to))a[k++]=16*(from+1)+to;
         }
         return Arrays.copyOf(a,k);
+    }
+    static boolean adjacent(int from,int to) {
+        int dr=Math.abs(to/3-from/3),dc=Math.abs(to%3-from%3);
+        return dr+dc==1 || (dr==1 && dc==1 && (from==4 || to==4));
     }
     static boolean won(int b,boolean slide) {
         if((b&0x111)==0x111 || (b&0x54)==0x54)return true;
@@ -10282,7 +10286,16 @@ public final class ArcadeRegression {
         check(g.result==0&&!g.play(7),"won");
         check(MiniGame.decode(false,g.encode()).result==0,"restore winner");
         g=new MiniGame(true);g.local=true;
-        check(!g.play(slide(6,4))&&!g.play(slide(6,0)),"no diagonal or skip");
+        check(!g.play(slide(6,0))&&!g.play(slide(7,5)),"no jump or unconnected diagonal");
+        check(g.play(slide(6,4)),"corner to center");
+        check(g.play(slide(2,5)),"opponent move");
+        check(g.play(slide(4,8))==false,"no occupied destination");
+        check(g.play(slide(4,2)),"center to corner");
+        check(MiniGame.decode(true,g.encode()).pos==g.pos,"restore diagonal moves");
+        g.reset();
+        check(g.play(slide(8,5)),"screenshot opening");
+        check(g.play(slide(2,4)),"white upper-right to center");
+        g.reset();
         for(int i=0;i<2;i++){
             check(g.result==LIVE,"no early draw");
             for(int x:new int[]{slide(6,3),slide(2,5),slide(3,6),slide(5,2)})check(g.play(x),"repeat move");
