@@ -566,7 +566,7 @@ FILES['OPTIMIZATION_REPORT.md'] = r'''# 棋牌多合一 2.1.0
 - 每轮先找能直接出完、无法跟牌、能让队友收尾等机会。需要搜索时，按点数统计三家手牌，预先生成每家完整的可出牌型，后续只筛选仍然能出的组合。跟牌时也会考虑不出。
 - 先尝试在双方都按最佳策略出牌的假设下判断胜负。己方只需有一条保证获胜的路线，判负则要排除每一种合法应对。超时和分支预算耗尽都按未知处理。只保存已经证明的胜负，复用时逐一核对三家的牌、地主、轮到谁、桌面牌型、上一家与连续不出次数。
 - 没有证明结论时，排除已证实会输的走法，再逐轮加深，比较各家的最少出牌手数、大牌控制能力和出牌权。等待上限仍为前台 26 秒。首轮搜索也没完成时采用合法备选。已知理论上必败时仍会挑选能多坚持几手的走法。
-- 与真人同为农民时，在可选路线中额外考虑真人习惯的接牌与让牌。必胜推演不能保证真人队友也走出相同配合。上一手显示“已算清”或“之前算过”代表已判断当前局面的理论胜负。“按牌势出”与“时间到”代表仍有未确定的变化。
+- 与真人同为农民时，在可选路线中额外考虑真人习惯的接牌与让牌。必胜推演不能保证真人队友也走出相同配合。胜负证明与搜索状态仅供内部回归测试使用，不在牌桌显示。
 - 新增回归用另一套程序按实体牌子集枚举。双方共用游戏牌型解析与比较规则，独立生成选择、执行出牌和计算胜负。另检查复用、超时、界面状态与重复局面。
 
 ## 五子棋和中国象棋
@@ -4468,7 +4468,6 @@ public class PokerActivity extends Activity {
         private final GameSound sound;
         private final RectF soundBtn = new RectF();
         private boolean aiThinking = false;
-        private final String[] searchNotes = new String[3];
         private int thinkingSeconds;
         private SearchSession searchSession;
         private Runnable pendingSearchResult;
@@ -4700,11 +4699,6 @@ public class PokerActivity extends Activity {
             float spacing = smallW * 0.34f;
             float start = cx - (show - 1) * spacing / 2f - smallW / 2f;
             for (int i = 0; i < show; i++) drawCardBack(canvas, start + i * spacing, cy, smallW, smallH);
-            if (difficulty == AiEngine.OMNISCIENT && searchNotes[player] != null
-                    && !(currentTurn == player && aiThinking)) {
-                drawCenteredText(canvas, searchNotes[player], cx, cy + smallH + height * 0.024f,
-                        height * 0.026f, 0xFFBFE0D8, false);
-            }
             if (currentTurn == player && state == STATE_PLAYING) {
                 paint.setColor(0xFFFFD85A);
                 canvas.drawCircle(right ? cx + width * 0.085f : cx - width * 0.085f,
@@ -5030,7 +5024,6 @@ public class PokerActivity extends Activity {
             firstBidder = random.nextInt(3);
             currentTurn = firstBidder;
             bidTurns = 0;
-            Arrays.fill(searchNotes, null);
             highestBid = 0;
             highestBidder = -1;
             lastPlayPlayer = -1;
@@ -5140,7 +5133,6 @@ public class PokerActivity extends Activity {
                     ai.setSession(session);
                     ai.setCancellation(() -> token == aiToken.get());
                     Play result;
-                    boolean fallback = false;
                     try {
                         result = ai.choosePlay(acting, own, tableCopy, last, passes, ll,
                                 remains, played, bottomSnapshot,
@@ -5148,21 +5140,16 @@ public class PokerActivity extends Activity {
                                 selectedDifficulty, deadline);
                     } catch (RuntimeException failure) {
                         android.util.Log.e("PokerAI", "Search failed; use legal fallback", failure);
-                        fallback = true;
                         result = ai.chooseHint(own, tableCopy);
                     }
                     if (result == null && tableCopy == null) {
-                        fallback = true;
                         result = ai.chooseHint(own, null);
                     }
-                    final String note = selectedDifficulty != AiEngine.OMNISCIENT ? null
-                            : fallback ? "按提示出" : ai.searchNote(session.elapsedMillis());
                     final Play play = result;
                     handler.post(() -> deliverSearchResult(token, () -> {
                         if (token != aiToken.get() || state != STATE_PLAYING || currentTurn != acting) return;
                         aiThinking = false;
                         stopAiTimer();
-                        searchNotes[acting] = note;
                         if (play == null) passTurn(acting);
                         else playCards(acting, play.cards, play.combo);
                     }));
@@ -5182,7 +5169,6 @@ public class PokerActivity extends Activity {
                     ? searchSession.remainingMillis() : restoredBudgetMillis);
             out.putInt("p_state", state);
             out.putInt("p_difficulty", difficulty);
-            out.putStringArray("p_notes", searchNotes.clone());
             out.putInt("p_landlord", landlord);
             out.putInt("p_turn", currentTurn);
             out.putInt("p_first", firstBidder);
@@ -5219,8 +5205,6 @@ public class PokerActivity extends Activity {
             restoredBudgetMillis = saved.getLong("p_remainingSearch", -1L);
             state = saved.getInt("p_state", STATE_MENU);
             difficulty = saved.getInt("p_difficulty", AiEngine.NORMAL);
-            String[] notes = saved.getStringArray("p_notes");
-            if (notes != null && notes.length == 3) System.arraycopy(notes, 0, searchNotes, 0, 3);
             landlord = saved.getInt("p_landlord", -1);
             currentTurn = saved.getInt("p_turn", 0);
             firstBidder = saved.getInt("p_first", 0);
