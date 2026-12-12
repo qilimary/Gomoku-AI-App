@@ -536,7 +536,7 @@ APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。Android Studio 也可�
 
 - 斗地主难度改为低、中、高、透视。选中一档就显示一句打法介绍。只有透视能看到所有手牌。只改斗地主的等级名称，存档里的四档编号沿用原值。
 - 透视可以在已知胜负时提前结束。时间用完时采用上一轮完整的搜索结果。各档沿用原时间上限。
-- 五子棋只重算受影响的棋点。象棋加快长对局的重复局面检查。保留象棋图标浅色方框。
+- 五子棋只重算受影响的棋点。象棋加快长对局的重复局面检查。大厅象棋图案仅保留将、帅两个棋子，不绘制底板及方框。
 - 本地构建可执行 `python3 build_project.py --coexist --output side` 生成包名为 `com.gomoku.app.proof` 的独立共存版。两个版本不共享存档。
 
 ## 2.0.2 更新
@@ -3208,6 +3208,7 @@ import android.view.View;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -3247,6 +3248,7 @@ public class MainActivity extends Activity {
 
     final class GameView extends View {
         private final BoardEngine engine = new BoardEngine();
+        private final Random sideRandom = new Random();
         private BoardEngine workerEngine; // Accessed only on aiExecutor.
         // ================= 通用状态 =================
 
@@ -3297,6 +3299,7 @@ public class MainActivity extends Activity {
         private int[] x_aiLastMove = null;
         private final ArrayList<Integer> x_validMovesDisplay = new ArrayList<>();
         private int x_gameMode = 0;
+        private boolean x_humanRed = true;
         private int x_aiDepth = 6;
         private volatile boolean x_aiThinking = false;
         private boolean x_gameOver = false;
@@ -3384,6 +3387,7 @@ public class MainActivity extends Activity {
             ed.putInt("g_gameMode", g_gameMode);
             ed.putInt("x_gameMode", x_gameMode);
             ed.putInt("g_humanColor", engine.g_humanColor);
+            ed.putBoolean("x_humanRed", x_humanRed);
 
             StringBuilder gHist = new StringBuilder(g_moveHistory.size() * 8);
             for (int[] m : g_moveHistory) {
@@ -3408,6 +3412,10 @@ public class MainActivity extends Activity {
             g_gameMode = clamp(prefs.getInt("g_gameMode", 0), 0, 1);
             x_gameMode = clamp(prefs.getInt("x_gameMode", 0), 0, 1);
             engine.g_humanColor = clamp(prefs.getInt("g_humanColor", 1), 1, 2);
+            if (!prefs.contains("g_humanColor") && prefs.getString("g_history", "").isEmpty())
+                engine.g_humanColor = sideRandom.nextBoolean() ? 1 : 2;
+            x_humanRed = prefs.contains("x_humanRed") ? prefs.getBoolean("x_humanRed", true)
+                    : !prefs.getString("x_history", "").isEmpty() || sideRandom.nextBoolean();
 
             restartGomoku(false);
             restartXiangqi(false);
@@ -3474,7 +3482,7 @@ public class MainActivity extends Activity {
                     && g_currentPlayer != engine.g_humanColor && !g_aiThinking) {
                 triggerGomokuAiMove();
             } else if (currentGameType == 1 && x_gameMode == 0 && !x_gameOver
-                    && !engine.x_isRedTurn && !x_aiThinking) {
+                    && engine.x_isRedTurn != x_humanRed && !x_aiThinking) {
                 triggerXiangqiAiMove();
             }
         }
@@ -3485,7 +3493,7 @@ public class MainActivity extends Activity {
                 if (g_gameMode == 1) {
                     g_statusMsg = g_currentPlayer == 1 ? "轮到黑棋" : "轮到白棋";
                 } else if (g_currentPlayer == engine.g_humanColor) {
-                    g_statusMsg = "轮到你落子";
+                    g_statusMsg = "轮到你落子（" + (engine.g_humanColor == 1 ? "黑棋" : "白棋") + "）";
                 } else {
                     g_statusMsg = "AI正在思考…… " + g_thinkingSec + "秒";
                 }
@@ -3493,8 +3501,8 @@ public class MainActivity extends Activity {
                 if (x_gameOver) return;
                 if (x_gameMode == 1) {
                     x_statusMsg = engine.x_isRedTurn ? "红方走" : "黑方走";
-                } else if (engine.x_isRedTurn) {
-                    x_statusMsg = "红方走";
+                } else if (engine.x_isRedTurn == x_humanRed) {
+                    x_statusMsg = x_humanRed ? "红方走（你）" : "黑方走（你）";
                 } else {
                     x_statusMsg = "AI正在思考…… " + x_thinkingSec + "秒";
                 }
@@ -3512,6 +3520,7 @@ public class MainActivity extends Activity {
 
         private void restartGomoku(boolean triggerAI) {
             cancelSearchOnly();
+            if (triggerAI && g_gameMode == 0) engine.g_humanColor = sideRandom.nextBoolean() ? 1 : 2;
             for (int[] row : engine.g_board) Arrays.fill(row, 0);
             for (int[] row : g_displayBoard) Arrays.fill(row, 0);
             g_moveHistory.clear();
@@ -3646,6 +3655,7 @@ public class MainActivity extends Activity {
 
         private void restartXiangqi(boolean triggerAI) {
             cancelSearchOnly();
+            if (triggerAI && x_gameMode == 0) x_humanRed = sideRandom.nextBoolean();
             String[] init = {
                     "rnbakabnr", ".........", ".c.....c.", "p.p.p.p.p", ".........",
                     ".........", "P.P.P.P.P", ".C.....C.", ".........", "RNBAKABNR"
@@ -3676,7 +3686,7 @@ public class MainActivity extends Activity {
             syncXiangqiBoard();
             updateStatusMsg();
             invalidate();
-            if (triggerAI && x_gameMode == 0 && !engine.x_isRedTurn) triggerXiangqiAiMove();
+            if (triggerAI && x_gameMode == 0 && engine.x_isRedTurn != x_humanRed) triggerXiangqiAiMove();
         }
 
         private void syncXiangqiBoard() {
@@ -3734,7 +3744,7 @@ public class MainActivity extends Activity {
                         if (!x_finishMove()) updateStatusMsg();
                     } else {
                         boolean inCheck = engine.x_isInCheck(engine.x_board, engine.x_isRedTurn);
-                        x_statusMsg = inCheck ? "将死，红方胜" : "困毙，红方胜";
+                        x_statusMsg = (inCheck ? "将死，" : "困毙，") + (engine.x_isRedTurn ? "黑方胜" : "红方胜");
                         x_gameOver = true;
                     }
                     invalidate();
@@ -3806,8 +3816,9 @@ public class MainActivity extends Activity {
         }
 
         private void x_undoMove() {
+            if (x_gameMode == 0 && !x_humanRed && engine.x_moveHistory.size() <= 1) return;
             if (!x_undoSingleMove()) return;
-            if (x_gameMode == 0 && !engine.x_isRedTurn) x_undoSingleMove();
+            if (x_gameMode == 0 && engine.x_isRedTurn != x_humanRed) x_undoSingleMove();
             updateStatusMsg();
             invalidate();
         }
@@ -3905,6 +3916,10 @@ public class MainActivity extends Activity {
             drawBottomMenu(canvas, startY + g_boardSize, g_statusMsg, g_aiThinking, g_aiDepth);
         }
 
+        private boolean x_flipped() { return x_gameMode == 0 && !x_humanRed; }
+        private float x_screenX(int c) { return startX + (x_flipped() ? 8 - c : c) * x_cellSize; }
+        private float x_screenY(int r) { return startY + (x_flipped() ? 9 - r : r) * x_cellSize; }
+
         private void drawXiangqiUI(Canvas canvas, float width) {
             x_boardWidth = width;
             x_cellSize = x_boardWidth / 8f;
@@ -3951,14 +3966,14 @@ public class MainActivity extends Activity {
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(6f);
                 float radius = x_cellSize * 0.45f;
-                canvas.drawRoundRect(startX + x_aiLastMove[1] * x_cellSize - radius,
-                        startY + x_aiLastMove[0] * x_cellSize - radius,
-                        startX + x_aiLastMove[1] * x_cellSize + radius,
-                        startY + x_aiLastMove[0] * x_cellSize + radius, 8f, 8f, paint);
-                canvas.drawRoundRect(startX + x_aiLastMove[3] * x_cellSize - radius,
-                        startY + x_aiLastMove[2] * x_cellSize - radius,
-                        startX + x_aiLastMove[3] * x_cellSize + radius,
-                        startY + x_aiLastMove[2] * x_cellSize + radius, 8f, 8f, paint);
+                canvas.drawRoundRect(x_screenX(x_aiLastMove[1]) - radius,
+                        x_screenY(x_aiLastMove[0]) - radius,
+                        x_screenX(x_aiLastMove[1]) + radius,
+                        x_screenY(x_aiLastMove[0]) + radius, 8f, 8f, paint);
+                canvas.drawRoundRect(x_screenX(x_aiLastMove[3]) - radius,
+                        x_screenY(x_aiLastMove[2]) - radius,
+                        x_screenX(x_aiLastMove[3]) + radius,
+                        x_screenY(x_aiLastMove[2]) + radius, 8f, 8f, paint);
             }
 
             boolean redInCheck = engine.x_isInCheck(x_displayBoard, true);
@@ -3969,8 +3984,8 @@ public class MainActivity extends Activity {
                 for (int c = 0; c < 9; c++) {
                     char piece = x_displayBoard[r][c];
                     if (piece == '.') continue;
-                    float cx = startX + c * x_cellSize;
-                    float cy = startY + r * x_cellSize;
+                    float cx = x_screenX(c);
+                    float cy = x_screenY(r);
                     float radius = x_cellSize * 0.42f;
                     int pieceColor = engine.x_isRed(piece) ? COLOR_CRIMSON : Color.BLACK;
 
@@ -4011,7 +4026,7 @@ public class MainActivity extends Activity {
             paint.setColor(COLOR_GREEN);
             for (int move : x_validMovesDisplay) {
                 int mr = engine.x_er(move), mc = engine.x_ec(move);
-                canvas.drawCircle(startX + mc * x_cellSize, startY + mr * x_cellSize,
+                canvas.drawCircle(x_screenX(mc), x_screenY(mr),
                         x_cellSize * 0.15f, paint);
             }
             drawBottomMenu(canvas, startY + x_boardHeight, x_statusMsg, x_aiThinking, x_aiDepth);
@@ -4147,6 +4162,7 @@ public class MainActivity extends Activity {
                 g_undoSingleMove();
                 g_statusMsg = "已中断";
             } else if (currentGameType == 1 && x_aiThinking) {
+                if (engine.x_moveHistory.isEmpty()) return; // AI owns the opening move.
                 cancelSearchOnly();
                 x_aiThinking = false;
                 x_undoSingleMove();
@@ -4306,10 +4322,11 @@ public class MainActivity extends Activity {
         }
 
         private void handleXiangqiTouch(float ex, float ey) {
-            if (x_gameMode != 1 && !engine.x_isRedTurn) return;
+            if (x_gameMode != 1 && engine.x_isRedTurn != x_humanRed) return;
             int c = Math.round((ex - startX) / x_cellSize);
             int r = Math.round((ey - startY) / x_cellSize);
             if (!engine.insideX(r, c)) return;
+            if (x_flipped()) { r = 9 - r; c = 8 - c; }
 
             if (x_selectedPos != null) {
                 int sr = x_selectedPos[0], sc = x_selectedPos[1];
@@ -9778,13 +9795,6 @@ final class Lobby extends Page {
         }
     }
     private void chess(){
-        a.c.save();
-        a.c.rotate(5);
-        a.rect(-62,-59,126,126,16,0x17A46C37);
-        a.rect(-63,-60,126,126,16,0xFFE5BD8E);
-        a.grad(-63,-63,126,126,16,0xFFFFFEFA,0xFFFFF4E2);
-        a.border(-63,-63,126,126,16,1,0xFFE8C89D);
-        a.c.restore();
         disc(-24,-15,-10,"将",0xFF4A3524);
         disc(24,13,9,"帅",0xFFB6342A);
     }
@@ -10012,15 +10022,19 @@ final class MiniView extends Page {
     int last=-1;
     MiniView(ArcadeActivity host,boolean diagonal){
         super(host);this.diagonal=diagonal;key=diagonal?"diagonal":"noughts";
-        g=MiniGame.decode(diagonal,host.saves.getString(key,""));
+        String saved=host.saves.getString(key,"");
+        g=MiniGame.decode(diagonal,saved);
+        if(saved.isEmpty()) { g.cpuOpens=rng.nextBoolean(); persist(); }
     }
     @Override void persist(){host.saves.edit().putString(key,g.encode()).apply();}
     private String player(int side) {
         if(g.local)return diagonal?(side==0?"黑方":"白方"):(side==0?"叉方":"圈方");
         return side==(g.cpuOpens?0:1)?"电脑":"你";
     }
-    private float x(int i){return bx+(i%3)*spacing;}
-    private float y(int i){return by+(i/3)*spacing;}
+    private boolean flipped(){return diagonal && !g.local && g.cpuOpens;}
+    private int screenIndex(int i){return flipped()?8-i:i;}
+    private float x(int i){return bx+(screenIndex(i)%3)*spacing;}
+    private float y(int i){return by+(screenIndex(i)/3)*spacing;}
     private void move(int m){
         if(!g.play(m))return;
         last=m;animation=clock();thinking=-1;
@@ -10115,13 +10129,14 @@ final class MiniView extends Page {
     private void restart(int id){
         if(id==1||id==2)g.local=id==2;
         if(id==5)g.cpuOpens=!g.cpuOpens;
+        else if(!g.local)g.cpuOpens=rng.nextBoolean();
         g.reset();last=-1;animation=-1000;thinking=-1;persist();invalidate();
     }
     @Override void tap(int id,float px,float py){
         if(id==90){back();return;}
         if(id==91){
             dialog(diagonal?"对角棋":"井字棋",(diagonal?
-                "黑方在下，白方在上。点自己的棋子，再点相邻空位。每次只沿横线或竖线走一步，不能跳子。较浅的对角线标记获胜方向，不能斜走。\n\n先占满一条对角线，或让对手无路可走就获胜。相同行棋方和棋局出现三次，或走满 256 步，判和。":
+                "黑方先走。人机对战时自己的棋子在下方。点自己的棋子，再点相邻空位。每次只沿横线或竖线走一步，不能跳子。较浅的对角线标记获胜方向，不能斜走。\n\n先占满一条对角线，或让对手无路可走就获胜。相同行棋方和棋局出现三次，或走满 256 步，判和。":
                 "先手用叉，后手用圈。每回合选择一个空格，横、竖或对角线先连成三个即获胜，填满未连成即和棋。")
                 +"\n\n困难档每步使用完整求解。简单档每步有 60% 概率随机走一手合法棋，其余使用相同求解。切换难度不会重开。",null,null);
         }else if(id==3||id==4){
@@ -10131,7 +10146,7 @@ final class MiniView extends Page {
         }else if(id==9 && !g.cpu() && g.result<0){
             int col=Math.round((px-bx)/spacing),row=Math.round((py-by)/spacing);
             if(col<0||col>2||row<0||row>2)return;
-            int dest=row*3+col;
+            int dest=screenIndex(row*3+col);
             if(!diagonal){move(dest);return;}
             if(Math.hypot(px-x(dest),py-y(dest))>47)return;
             if(((g.pos & 511)&(1<<dest))!=0)g.selected=g.selected==dest?-1:dest;
