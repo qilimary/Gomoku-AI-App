@@ -534,6 +534,8 @@ APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。Android Studio 也可�
 
 ## 2.1.0 更新
 
+- 五子棋和中国象棋单步前台思考总预算统一为简单 5 秒、普通 20 秒、困难 40 秒、最高自由深度 60 秒；中间深度平滑插值。五子棋攻杀与防守共享总预算，象棋残局保留深度加成但不额外加时。
+
 - 斗地主难度改为低、中、高、透视。选中一档就显示一句打法介绍。只有透视能看到所有手牌。只改斗地主的等级名称，存档里的四档编号沿用原值。
 - 透视可以在已知胜负时提前结束。时间用完时采用上一轮完整的搜索结果。各档沿用原时间上限。
 - 五子棋只重算受影响的棋点。象棋加快长对局的重复局面检查。大厅象棋图案仅保留将、帅两个棋子，不绘制底板及方框。
@@ -1912,11 +1914,18 @@ final class BoardEngine {
         return g_lastCompletedBestMove;
     }
 
+    // Total foreground budget per AI move, including all tactical searches.
+    // Free depths interpolate between the three presets and the maximum.
+    private static long boardTimeBudgetMillis(int depth, int easy, int normal,
+                                              int hard, int maximum) {
+        if (depth <= easy) return 5_000L;
+        if (depth <= normal) return 5_000L + 15_000L * (depth - easy) / (normal - easy);
+        if (depth <= hard) return 20_000L + 20_000L * (depth - normal) / (hard - normal);
+        return 40_000L + 20_000L * (Math.min(depth, maximum) - hard) / (maximum - hard);
+    }
+
     long g_timeBudgetMillis(int depth) {
-        if (depth <= 4) return 3_500L;
-        if (depth <= 7) return 14_800L;
-        if (depth <= 11) return 20_000L;
-        return Math.min(35_000L, 12_000L + (depth - 11L) * 3_000L);
+        return boardTimeBudgetMillis(depth, 4, 7, 11, G_MAX_USER_DEPTH);
     }
 
     int encodeXMove(int sr, int sc, int er, int ec) {
@@ -3099,16 +3108,8 @@ final class BoardEngine {
     }
 
     long x_timeBudgetMillis(int depth) {
-        long base;
-        if (depth <= 3) base = 3_800L;
-        else if (depth <= 6) base = 10_600L;
-        else if (depth <= 9) base = 20_000L;
-        else base = Math.min(38_000L, 18_000L + (depth - 9L) * 5_500L);
-        int pieces = x_boardPieceCount();
-        if (pieces <= 8) base += 12_000L;
-        else if (pieces <= 12) base += 7_000L;
-        else if (pieces <= 16) base += 3_000L;
-        return Math.min(48_000L, base);
+        // Endgame depth bonuses remain, but share the same per-move time cap.
+        return boardTimeBudgetMillis(depth, 3, 6, 9, 12);
     }
 
     long searchDeadlineNanos = Long.MAX_VALUE;
@@ -3550,7 +3551,7 @@ public class MainActivity extends Activity {
             g_thinkingSec = 0;
             long tssBudget = engine.g_tssBudgetMillis(g_aiDepth);
             long defenseBudget = tssBudget;
-            int token = beginSearch(engine.g_timeBudgetMillis(g_aiDepth) + tssBudget + defenseBudget);
+            int token = beginSearch(engine.g_timeBudgetMillis(g_aiDepth));
             updateStatusMsg();
             invalidate();
             removeCallbacks(timerRunnable);
@@ -4437,8 +4438,8 @@ public class PokerActivity extends Activity {
         private static final String[] LEVELS = {"低", "中", "高", "透视"};
         private static final String[] LEVEL_DETAILS = {
                 "新手水准，具备斗地主的基础水平。",
-                "更丰富的策略，接近业余水平。",
-                "更多高级策略，高手水平。",
+                "更丰富的策略、基础配合，业余水平。",
+                "高级策略、更强的配合，高手水平。",
                 "能看到全场所有的牌，外挂水平。"
         };
         private static final int STATE_MENU = 0;
@@ -8546,9 +8547,34 @@ public final class AiRegression {
         }
         section("Complete games at all four difficulties with short deadlines");
     }
+    static void boardBudgets() {
+        BoardEngine b = board();
+        int[] gd = {4, 7, 11, 15}, xd = {3, 6, 9, 12};
+        long[] expected = {5_000L, 20_000L, 40_000L, 60_000L};
+        for (int i = 0; i < expected.length; i++) {
+            check(b.g_timeBudgetMillis(gd[i]) == expected[i], "Gomoku preset budget " + gd[i]);
+            check(b.x_timeBudgetMillis(xd[i]) == expected[i], "Xiangqi endgame preset budget " + xd[i]);
+        }
+        long prev = 0L;
+        for (int d = 1; d <= 15; d++) {
+            long total = b.g_timeBudgetMillis(d);
+            check(total >= prev && total >= 5_000L && total <= 60_000L, "Gomoku monotonic cap " + d);
+            check(2 * b.g_tssBudgetMillis(d) < total, "Gomoku tactical stages fit total " + d);
+            prev = total;
+        }
+        prev = 0L;
+        for (int d = 1; d <= 12; d++) {
+            long total = b.x_timeBudgetMillis(d);
+            check(total >= prev && total >= 5_000L && total <= 60_000L, "Xiangqi monotonic cap " + d);
+            prev = total;
+        }
+        check(b.g_timeBudgetMillis(99) == 60_000L && b.x_timeBudgetMillis(99) == 60_000L,
+                "Hard upper bound");
+        section("Board game time budgets 5/20/40/60 seconds");
+    }
     public static void main(String[] args) throws Exception {
         long begin=System.nanoTime();
-        gomoku();xiangqi();cardRules();strategy();endgames();completeGames();cancellation();
+        boardBudgets();gomoku();xiangqi();cardRules();strategy();endgames();completeGames();cancellation();
         System.out.printf(Locale.ROOT,"ALL PASS: %d checks, %.2f seconds%n",checks,(System.nanoTime()-begin)/1e9);
     }
 }
