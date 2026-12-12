@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""棋牌多合一 v2.0.2 —— 两文件构建版，完整源码都在此文件中。
+"""棋牌多合一 v2.1.0 —— 两文件构建版，完整源码都在此文件中。
 
 上传方式：
   1. build.yml -> .github/workflows/build.yml
@@ -67,8 +67,8 @@ android {
         applicationId "com.gomoku.app"
         minSdk 26
         targetSdk 34
-        versionCode 17
-        versionName "2.0.2"
+        versionCode 19
+        versionName "2.1.0"
     }
 
     compileOptions {
@@ -491,6 +491,8 @@ java com.sun.tools.javac.Main -encoding UTF-8 -d .test-build \
   tests/com/gomoku/app/AiRegression.java \
   tests/com/gomoku/app/UpgradeRegression.java \
   tests/com/gomoku/app/TacticsRegression.java \
+  tests/com/gomoku/app/ProofBenchmark.java \
+  tests/com/gomoku/app/ProofRegression.java \
   tests/com/gomoku/app/StrategyRegression.java
 java -Xmx512m -cp .test-build com.gomoku.app.AiRegression
 
@@ -498,19 +500,20 @@ java -Xmx512m -cp .test-build com.gomoku.app.UpgradeRegression
 java -Xmx512m -cp .test-build com.gomoku.app.TacticsRegression
 java -Xmx512m -cp .test-build com.gomoku.app.StrategyRegression
 java -Xmx512m -cp .test-build com.gomoku.app.ArcadeRegression
+java -Xmx512m -cp .test-build com.gomoku.app.ProofRegression
 '''
 
 # ==================== README.md ====================
-FILES['README.md'] = r'''# 棋牌多合一 v2.0.2
+FILES['README.md'] = r'''# 棋牌多合一 v2.1.0
 
-离线游玩五子棋、中国象棋、井字棋、对角棋和斗地主。最低 Android 8.0（API 26），内部版本号 17。
+离线游玩五子棋、中国象棋、井字棋、对角棋和斗地主。最低 Android 8.0（API 26），内部版本号 19。
 
 ## 只需上传两个文件
 
 1. `build.yml` 替换仓库的 `.github/workflows/build.yml`。
 2. `build_project.py` 放仓库根目录。
 
-提交到 main/master 或在 Actions 手动运行 Build Android APK。构建后在该次运行的 Artifacts 中下载 `Board-Games-v2.0.2`，解压后获得 APK。
+提交到 main/master 或在 Actions 手动运行 Build Android APK。构建后在该次运行的 Artifacts 中下载 `Board-Games-v2.1.0`，解压后获得 APK。
 
 构建脚本内含全部 Java 源码、测试、Gradle 配置和 Wrapper；在构建时才生成工程目录，不需要逐个上传源码。保留仓库现有的 `棋牌三合一.png` 即可沿用原图标；没有图片时使用内置矢量图标，两份文件也能独立构建。
 
@@ -529,6 +532,13 @@ bash scripts/test_ai.sh
 
 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。Android Studio 也可直接打开生成的目录。后续编辑请修改 `build_project.py` 中对应的明文文件段，再重新生成；生成目录里的临时修改不会反向写回脚本。
 
+## 2.1.0 更新
+
+- 斗地主难度改为低、中、高、透视。选中一档就显示一句打法介绍。只有透视能看到所有手牌。只改斗地主的等级名称，存档里的四档编号沿用原值。
+- 透视可以在已知胜负时提前结束。时间用完时采用上一轮完整的搜索结果。各档沿用原时间上限。
+- 五子棋只重算受影响的棋点。象棋加快长对局的重复局面检查。保留象棋图标浅色方框。
+- 本地构建可执行 `python3 build_project.py --coexist --output side` 生成包名为 `com.gomoku.app.proof` 的独立共存版。两个版本不共享存档。
+
 ## 2.0.2 更新
 
 - 大厅采用四个棋类入口和一个横向牌桌入口。人机与同屏对战均可离线运行。包名仍为 `com.gomoku.app`。可保留原图标文件，也可在项目根目录提供优先使用的 `棋牌多合一.png`。
@@ -546,11 +556,31 @@ APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。Android Studio 也可�
 '''
 
 # ==================== OPTIMIZATION_REPORT.md ====================
-FILES['OPTIMIZATION_REPORT.md'] = r'''# 棋牌多合一 2.0.2
+FILES['OPTIMIZATION_REPORT.md'] = r'''# 棋牌多合一 2.1.0
 
-## 版本和构建
+本版基于另一窗口的 AI 调整版，合入 2.0.3 大厅图标。版本号 2.1.0，内部编号 19。原包名、难度编号、音效和五款游戏的存档格式保持兼容。
 
-本版保留原来的五款游戏与存档格式。内部版本号为 17。大厅上方为四个棋盘入口，下方为横向牌桌。对角棋沿横竖线移动，较浅的斜实线标示获胜方向。新增独立的斗地主提示音开关。象棋选子、走棋、吃子使用短促、低沉的木质敲击音。提示音将两次纸牌轻响合成为一个采样，避免间隔受帧率影响。声音随安装包离线提供。
+## 斗地主
+
+- 低、中、高沿用对应的公开信息策略。透视知道全部手牌。叫分仍按牌力评估。
+- 每轮先找能直接出完、无法跟牌、能让队友收尾等机会。需要搜索时，按点数统计三家手牌，预先生成每家完整的可出牌型，后续只筛选仍然能出的组合。跟牌时也会考虑不出。
+- 先尝试在双方都按最佳策略出牌的假设下判断胜负。己方只需有一条保证获胜的路线，判负则要排除每一种合法应对。超时和分支预算耗尽都按未知处理。只保存已经证明的胜负，复用时逐一核对三家的牌、地主、轮到谁、桌面牌型、上一家与连续不出次数。
+- 没有证明结论时，排除已证实会输的走法，再逐轮加深，比较各家的最少出牌手数、大牌控制能力和出牌权。等待上限仍为前台 26 秒。首轮搜索也没完成时采用合法备选。已知理论上必败时仍会挑选能多坚持几手的走法。
+- 与真人同为农民时，在可选路线中额外考虑真人习惯的接牌与让牌。必胜推演不能保证真人队友也走出相同配合。上一手显示“已算清”或“之前算过”代表已判断当前局面的理论胜负。“按牌势出”与“时间到”代表仍有未确定的变化。
+- 新增回归用另一套程序按实体牌子集枚举。双方共用游戏牌型解析与比较规则，独立生成选择、执行出牌和计算胜负。另检查复用、超时、界面状态与重复局面。
+
+## 五子棋和中国象棋
+
+五子棋在试下和撤回时使受影响方向的评分失效，保留其他棋点的计算结果。象棋在长对局搜索开始时索引历史局面，仍逐步检查当前变化里的重复和空步边界。搜索结束或中断就停止使用本次索引。
+
+## 复测
+
+在生成的项目根目录运行以下命令。最后一条依次指定局面数、每家手牌数和每步毫秒数。每家最多 9 张时会运行独立枚举程序，参数 17 会按地主 20 张、农民各 17 张测试开局耗时。
+
+```bash
+bash scripts/test_ai.sh
+java -Xmx680m -cp .test-build com.gomoku.app.ProofBenchmark 60 7 150
+```
 
 ## 小棋盘的精确求解
 
@@ -920,9 +950,12 @@ final class BoardEngine {
     // and 25 neighbourhood counts. Pack each colour's ternary key in 16 bits.
     private final int[] g_lines = new int[225 * 4], g_near = new int[225];
     private boolean g_indexed;
+    // Zero means dirty. Legal scores include -1 for forbidden moves.
+    private final int[] g_points = new int[2 * 225];
 
     void g_beginIndex() {
         Arrays.fill(g_near, 0);
+        Arrays.fill(g_points, 0);
         for (int r = 0; r < 15; r++) for (int c = 0; c < 15; c++) {
             if (g_board[r][c] != 0) g_updateNear(r, c, 1);
             for (int dir = 0; dir < 4; dir++) {
@@ -952,7 +985,11 @@ final class BoardEngine {
             for (int offset = 5; offset >= -5; offset--) {
                 if (offset == 0) continue;
                 int rr = r - dr * offset, cc = c - dc * offset;
-                if (insideG(rr, cc)) g_lines[(rr * 15 + cc) * 4 + dir] += weight;
+                if (insideG(rr, cc)) {
+                    int cell = rr * 15 + cc;
+                    g_lines[cell * 4 + dir] += weight;
+                    g_points[cell] = g_points[cell + 225] = 0;
+                }
                 weight *= 3;
             }
         }
@@ -1087,6 +1124,14 @@ final class BoardEngine {
     }
 
     private int g_pointScore(int r, int c, int player, boolean requireLegal) {
+        if (!requireLegal || !g_indexed) return g_computePointScore(r, c, player, requireLegal);
+        int index = (player - 1) * 225 + r * 15 + c;
+        int encoded = g_points[index];
+        if (encoded == 0) g_points[index] = encoded = g_computePointScore(r, c, player, true) + 2;
+        return encoded - 2;
+    }
+
+    private int g_computePointScore(int r, int c, int player, boolean requireLegal) {
         int sum = 0, fours = 0, threes = 0, liveThrees = 0;
         int base = (r * 15 + c) * 4, shift = (player - 1) * 16;
         for (int dir = 0; dir < 4; dir++) {
@@ -2670,6 +2715,37 @@ final class BoardEngine {
         return false;
     }
 
+    // The game record is fixed during a search. Index only real moves before
+    // the root. Variations and null-move barriers are checked separately.
+    private long[] x_recordKeys;
+    private byte[] x_recordCounts;
+    private int x_recordMask = -1;
+
+    private int x_recordSlot(long hash) {
+        int slot = (int)(hash ^ (hash >>> 32)) & x_recordMask;
+        while (x_recordCounts[slot] != 0 && x_recordKeys[slot] != hash)
+            slot = (slot + 1) & x_recordMask;
+        return slot;
+    }
+
+    private void x_indexRecord() {
+        int n = x_positionHistory.size() - 1;
+        if (n < 12) return;
+        int size = 32;
+        while (size < n * 2) size <<= 1;
+        if (x_recordKeys == null || x_recordKeys.length < size) {
+            x_recordKeys = new long[size];
+            x_recordCounts = new byte[size];
+        } else Arrays.fill(x_recordCounts, 0, size, (byte)0);
+        x_recordMask = size - 1;
+        for (int i = 0; i < n; i++) {
+            long key = x_positionHistory.get(i);
+            int slot = x_recordSlot(key);
+            x_recordKeys[slot] = key;
+            if (x_recordCounts[slot] < 2) x_recordCounts[slot]++;
+        }
+    }
+
     boolean x_isRepetition(long hash, int ply) {
         int occurrences = 0;
         for (int i = Math.min(ply, MAX_PLY - 1); i >= 0; i--) {
@@ -2677,6 +2753,7 @@ final class BoardEngine {
             if (x_pathHashes[i] == hash && ++occurrences >= 3) return true;
         }
         // History ends at the real root, already included above.
+        if (x_recordMask >= 0) return occurrences + x_recordCounts[x_recordSlot(hash)] >= 3;
         for (int i = x_positionHistory.size() - 2; i >= 0; i--) {
             if (x_positionHistory.get(i) == hash && ++occurrences >= 3) return true;
         }
@@ -2980,6 +3057,15 @@ final class BoardEngine {
     }
 
     int x_iterativeDeepening(int maxDepth) {
+        try {
+            x_indexRecord();
+            return x_searchDepths(maxDepth);
+        } finally {
+            x_recordMask = -1;
+        }
+    }
+
+    private int x_searchDepths(int maxDepth) {
         x_lastCompletedBestMove = -1;
         int previousScore = 0;
         int safeDepth = Math.min(maxDepth + x_endgameDepthBonus(), MAX_PLY - 2);
@@ -4331,6 +4417,13 @@ public class PokerActivity extends Activity {
     }
 
     final class PokerView extends View {
+        private static final String[] LEVELS = {"低", "中", "高", "透视"};
+        private static final String[] LEVEL_DETAILS = {
+                "新手水准，具备斗地主的基础水平。",
+                "更丰富的策略，接近业余水平。",
+                "更多高级策略，高手水平。",
+                "能看到全场所有的牌，外挂水平。"
+        };
         private static final int STATE_MENU = 0;
         private static final int STATE_BIDDING = 1;
         private static final int STATE_PLAYING = 2;
@@ -4375,6 +4468,7 @@ public class PokerActivity extends Activity {
         private final GameSound sound;
         private final RectF soundBtn = new RectF();
         private boolean aiThinking = false;
+        private final String[] searchNotes = new String[3];
         private int thinkingSeconds;
         private SearchSession searchSession;
         private Runnable pendingSearchResult;
@@ -4510,42 +4604,33 @@ public class PokerActivity extends Activity {
         }
 
         private void drawMenu(Canvas canvas) {
-            drawCenteredText(canvas, "棋牌多合一 · 斗地主", width / 2f, height * 0.19f,
-                    height * 0.070f, 0xFFFFE6A0, true);
-            drawCenteredText(canvas, "普通 · 困难 · 大师 · 透视全知 · 全程离线", width / 2f,
-                    height * 0.28f, height * 0.034f, 0xFFE9FFF7, false);
+            drawCenteredText(canvas, "斗地主", width / 2f, height * 0.21f,
+                    height * 0.082f, 0xFFFFE6A0, true);
+            drawCenteredText(canvas, "选择难度", width / 2f,
+                    height * 0.335f, height * 0.034f, 0xFFD7EEE8, false);
 
             float bw = width * 0.18f, bh = height * 0.105f;
             float gap = width * 0.025f;
             float total = bw * 4 + gap * 3;
             float sx = (width - total) / 2f;
             float y = height * 0.43f;
-            String[] names = {"普通", "困难", "大师", "透视"};
-            int[] colors = {0xFF65B5E8, 0xFFF3B84B, 0xFFE88A54, 0xFFE34E57};
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < LEVELS.length; i++) {
                 menuBtns[i].set(sx + i * (bw + gap), y,
                         sx + i * (bw + gap) + bw, y + bh);
-                drawButton(canvas, menuBtns[i], names[i], colors[i], Color.WHITE,
-                        height * 0.036f, difficulty == i);
+                boolean selected = difficulty == i;
+                if (i == AiEngine.OMNISCIENT) {
+                    drawButton(canvas, menuBtns[i], LEVELS[i], 0xFFE34E57, Color.WHITE,
+                            height * 0.041f, selected);
+                } else {
+                    drawButton(canvas, menuBtns[i], LEVELS[i], 0xFF286659,
+                            Color.WHITE, height * 0.041f, selected);
+                }
             }
+            drawCenteredText(canvas, LEVEL_DETAILS[difficulty], width / 2f, height * 0.601f,
+                    height * 0.034f, 0xFFE2F4EC, false);
 
-            String detail;
-            int detailColor = 0xFFD7EEE8;
-            if (difficulty == AiEngine.HARD) {
-                detail = "困难：扩大未知牌抽样，复杂局面通常会使用数秒概率推演";
-            } else if (difficulty == AiEngine.MASTER) {
-                detail = "大师：概率分牌联盟搜索，推演地主与农民的短程配合";
-            } else if (difficulty == AiEngine.OMNISCIENT) {
-                detail = "透视：读取全场手牌，联合防守与多步推演";
-                detailColor = 0xFFFFD3C7;
-            } else {
-                detail = "普通：不读取暗牌，根据公开信息、牌型结构与概率推测";
-            }
-            drawCenteredText(canvas, detail, width / 2f, height * 0.575f,
-                    height * 0.027f, detailColor, false);
-
-            RectF start = new RectF(width * 0.36f, height * 0.65f,
-                    width * 0.64f, height * 0.77f);
+            RectF start = new RectF(width * 0.36f, height * 0.692f,
+                    width * 0.64f, height * 0.812f);
             drawButton(canvas, start, "开始斗地主", 0xFFFFC43D, 0xFF332300,
                     height * 0.045f, false);
             rulesBtn.set(width * 0.82f, height * 0.05f, width * 0.96f, height * 0.13f);
@@ -4554,8 +4639,6 @@ public class PokerActivity extends Activity {
             backBtn.set(width * 0.04f, height * 0.05f, width * 0.16f, height * 0.13f);
             drawButton(canvas, backBtn, "返回", 0x884B6B62, Color.WHITE,
                     height * 0.029f, false);
-            drawCenteredText(canvas, "进入后保持横屏；竖屏空间不足，无法正常操作。", width / 2f,
-                    height * 0.88f, height * 0.031f, 0xFFD7EEE8, false);
         }
 
         private void drawGame(Canvas canvas) {
@@ -4580,9 +4663,9 @@ public class PokerActivity extends Activity {
                     width * 0.71f, height * 0.105f);
             paint.setColor(0x66000000);
             canvas.drawRoundRect(panel, dp(14), dp(14), paint);
-            String diff = new String[]{"普通", "困难", "大师", "透视"}[difficulty];
+            String diff = LEVELS[difficulty];
             String role = landlord < 0 ? "叫分阶段" : (landlord == 0 ? "你是地主" : "你是农民");
-            drawCenteredText(canvas, "难度：" + diff + "　·　" + role,
+            drawCenteredText(canvas, (difficulty == AiEngine.OMNISCIENT ? diff : diff + "难度") + "　·　" + role,
                     panel.centerX(), panel.centerY(), height * 0.031f, Color.WHITE, false);
             backBtn.set(width * 0.015f, height * 0.025f, width * 0.105f, height * 0.105f);
             drawButton(canvas, backBtn, "退出", 0xAA9D3F3F, Color.WHITE, height * 0.027f, false);
@@ -4617,6 +4700,11 @@ public class PokerActivity extends Activity {
             float spacing = smallW * 0.34f;
             float start = cx - (show - 1) * spacing / 2f - smallW / 2f;
             for (int i = 0; i < show; i++) drawCardBack(canvas, start + i * spacing, cy, smallW, smallH);
+            if (difficulty == AiEngine.OMNISCIENT && searchNotes[player] != null
+                    && !(currentTurn == player && aiThinking)) {
+                drawCenteredText(canvas, searchNotes[player], cx, cy + smallH + height * 0.024f,
+                        height * 0.026f, 0xFFBFE0D8, false);
+            }
             if (currentTurn == player && state == STATE_PLAYING) {
                 paint.setColor(0xFFFFD85A);
                 canvas.drawCircle(right ? cx + width * 0.085f : cx - width * 0.085f,
@@ -4913,8 +5001,8 @@ public class PokerActivity extends Activity {
                     return true;
                 }
             }
-            RectF start = new RectF(width * 0.36f, height * 0.65f,
-                    width * 0.64f, height * 0.77f);
+            RectF start = new RectF(width * 0.36f, height * 0.692f,
+                    width * 0.64f, height * 0.812f);
             if (start.contains(x, y)) {
                 startNewGame();
                 return true;
@@ -4942,6 +5030,7 @@ public class PokerActivity extends Activity {
             firstBidder = random.nextInt(3);
             currentTurn = firstBidder;
             bidTurns = 0;
+            Arrays.fill(searchNotes, null);
             highestBid = 0;
             highestBidder = -1;
             lastPlayPlayer = -1;
@@ -5051,6 +5140,7 @@ public class PokerActivity extends Activity {
                     ai.setSession(session);
                     ai.setCancellation(() -> token == aiToken.get());
                     Play result;
+                    boolean fallback = false;
                     try {
                         result = ai.choosePlay(acting, own, tableCopy, last, passes, ll,
                                 remains, played, bottomSnapshot,
@@ -5058,14 +5148,21 @@ public class PokerActivity extends Activity {
                                 selectedDifficulty, deadline);
                     } catch (RuntimeException failure) {
                         android.util.Log.e("PokerAI", "Search failed; use legal fallback", failure);
+                        fallback = true;
                         result = ai.chooseHint(own, tableCopy);
                     }
-                    if (result == null && tableCopy == null) result = ai.chooseHint(own, null);
+                    if (result == null && tableCopy == null) {
+                        fallback = true;
+                        result = ai.chooseHint(own, null);
+                    }
+                    final String note = selectedDifficulty != AiEngine.OMNISCIENT ? null
+                            : fallback ? "按提示出" : ai.searchNote(session.elapsedMillis());
                     final Play play = result;
                     handler.post(() -> deliverSearchResult(token, () -> {
                         if (token != aiToken.get() || state != STATE_PLAYING || currentTurn != acting) return;
                         aiThinking = false;
                         stopAiTimer();
+                        searchNotes[acting] = note;
                         if (play == null) passTurn(acting);
                         else playCards(acting, play.cards, play.combo);
                     }));
@@ -5085,6 +5182,7 @@ public class PokerActivity extends Activity {
                     ? searchSession.remainingMillis() : restoredBudgetMillis);
             out.putInt("p_state", state);
             out.putInt("p_difficulty", difficulty);
+            out.putStringArray("p_notes", searchNotes.clone());
             out.putInt("p_landlord", landlord);
             out.putInt("p_turn", currentTurn);
             out.putInt("p_first", firstBidder);
@@ -5121,6 +5219,8 @@ public class PokerActivity extends Activity {
             restoredBudgetMillis = saved.getLong("p_remainingSearch", -1L);
             state = saved.getInt("p_state", STATE_MENU);
             difficulty = saved.getInt("p_difficulty", AiEngine.NORMAL);
+            String[] notes = saved.getStringArray("p_notes");
+            if (notes != null && notes.length == 3) System.arraycopy(notes, 0, searchNotes, 0, 3);
             landlord = saved.getInt("p_landlord", -1);
             currentTurn = saved.getInt("p_turn", 0);
             firstBidder = saved.getInt("p_first", 0);
@@ -5278,22 +5378,16 @@ public class PokerActivity extends Activity {
         }
 
         private void showRules() {
-            String text = "【基本规则】\n"
-                    + "三人斗地主，共54张牌。地主20张，两个农民各17张；地主先出，依次压牌。两名农民任意一人先出完即农民获胜。\n\n"
-                    + "【支持牌型】\n"
-                    + "单张、对子、三张、三带一、三带二、顺子、连对、飞机、飞机带单、飞机带对、四带二、四带两对、炸弹、王炸。2和大小王不能进入顺子、连对或飞机主体。\n\n"
-                    + "【四档AI】\n"
-                    + "普通：思考较快，结合牌型规划、留大牌与基础配合选择出牌。\n"
-                    + "困难：根据公开信息推测暗牌，并推演后续应对。\n"
-                    + "大师：使用更充足的思考预算，评估多种可能手牌与协作路线。\n"
-                    + "透视：可以看到三家的全部手牌，进行更深入的地主与农民对抗推演。\n\n"
-                    + "普通、困难、大师不读取对手暗牌；透视模式允许读取。各档均会在收尾或需要拦截时使用大小王，不会机械地把大牌留到最后。\n\n"
-                    + "【农民配合】\n"
-                    + "普通、困难和大师根据公开信息判断让牌与拦截；难度越高，配合越强。透视模式会结合全场手牌判断配合。困难、大师和透视会兼顾人类常见的接牌与让牌选择，减少依赖队友猜中唯一一步的配合。\n\n"
+            String text = "【怎么玩】\n"
+                    + "叫分最高的人当地主，拿走三张底牌并先出牌。地主先出完就赢，两个农民中有一个先出完，就算农民赢。\n\n"
+                    + "跟牌要出相同牌型、相同张数，点数更大。两家都不出，上次出牌的人就能换牌型。炸弹能压普通牌，王炸最大。\n\n"
+                    + "【可以出什么】\n"
+                    + "单张、对子、三张、三带一、三带二、顺子、连对、飞机、飞机带单或带对、四带二、四带两对、炸弹和王炸。2 和大小王不能连成顺子、连对或飞机的主体。\n\n"
                     + "【操作】\n"
-                    + "点击手牌抬起或放下；提示会自动选牌，再点一次提示可取消。回落按钮可一次放下所有已选择的牌；需要压牌时该位置会恢复为“不出”。计时显示本次思考用时，简单局面会提前完成。透视上限为 26 秒；切后台会暂停搜索与计时，返回后续接。喇叭可关闭提示音。记牌器默认隐藏，入口位于右上角“说明”旁边。游戏必须横屏。";
+                    + "点牌选中，再点放下。点“提示”帮你选牌，再点取消。“回落”能一次放下选中的牌。右上角可以开关音效和记牌器。\n\n"
+                    + "只有透视能看到大家的手牌。局面复杂时，AI 最多想 26 秒。";
             new AlertDialog.Builder(PokerActivity.this)
-                    .setTitle("斗地主规则与AI说明")
+                    .setTitle("斗地主规则")
                     .setMessage(text)
                     .setPositiveButton("知道了", null)
                     .show();
@@ -5922,6 +6016,7 @@ final class PokerGame {
         private short[] perfectTtDepths;
         private byte[] perfectTtFlags;
         private byte[] perfectTtAges;
+        // The depth table stores rank-count moves. Zero is a pass.
         private long[] perfectTtBestMasks;
         private byte perfectTtAge = 1;
         // 同一手牌与桌面牌型的合法着在搜索树中会重复出现，缓存后只复制列表、不重复生成对象。
@@ -6108,8 +6203,12 @@ final class PokerGame {
             perfectMoveCache.clear();
             cachedPlayCount = 0;
             if (difficulty == OMNISCIENT && allHands != null) {
-                return choosePerfectInfoPlay(player, allHands, table, lastPlayer,
-                        passCount, landlord, deadlineNanos);
+                try {
+                    return choosePerfectInfoPlay(player, allHands, table, lastPlayer,
+                            passCount, landlord, deadlineNanos);
+                } finally {
+                    continuation=null;
+                }
             }
             return chooseFairPlay(player, hand, table, lastPlayer, passCount, landlord,
                     remainingCounts, played, visibleBottom, difficulty, deadlineNanos);
@@ -6119,8 +6218,8 @@ final class PokerGame {
                                     int passCount, int landlord, int[] remainingCounts,
                                     List<Card> played, List<Card> visibleBottom, int difficulty,
                                     long deadlineNanos) {
-            int candidateLimit = difficulty >= MASTER ? 1_800
-                    : difficulty == HARD ? 1_200 : 800;
+            int candidateLimit = difficulty >= MASTER ? 2_200
+                    : difficulty == HARD ? 1_400 : 800;
             ArrayList<Play> legal = DoudizhuRules.generateLegalPlays(
                     hand, table, candidateLimit);
             if (legal.isEmpty()) return null;
@@ -6179,11 +6278,11 @@ final class PokerGame {
                 sampleCount = 64;
             } else if (difficulty >= MASTER) {
                 // 大师把原来主要用于单步抽样的时间让给后续概率联盟搜索。
-                desiredSamplingMillis = 150L;
-                sampleCount = 1_536;
+                desiredSamplingMillis = 220L;
+                sampleCount = 2_560;
             } else if (difficulty == HARD) {
-                desiredSamplingMillis = 90L;
-                sampleCount = 768;
+                desiredSamplingMillis = 110L;
+                sampleCount = 960;
             } else {
                 desiredSamplingMillis = 40L;
                 sampleCount = 256;
@@ -6402,9 +6501,9 @@ final class PokerGame {
             ArrayList<Play> ordered = new ArrayList<>(scoredLegal);
             ordered.sort((a, b) -> Integer.compare(b.score, a.score));
             int totalRemaining = remainingCounts[0] + remainingCounts[1] + remainingCounts[2];
-            int rootKeep = totalRemaining <= 20 ? 20
-                    : totalRemaining <= 32 ? 16 : 12;
-            if (difficulty == HARD) rootKeep = Math.min(rootKeep, 8);
+            int rootKeep = totalRemaining <= 20 ? 26
+                    : totalRemaining <= 32 ? 20 : 16;
+            if (difficulty == HARD) rootKeep = Math.min(rootKeep, 9);
             rootKeep = Math.min(rootKeep, ordered.size());
 
             ArrayList<AllianceCandidate> candidates = new ArrayList<>();
@@ -6427,12 +6526,13 @@ final class PokerGame {
             }
             if (candidates.isEmpty()) return new AllianceDecision(false, fallback);
 
-            int depth = totalRemaining <= 18 ? 6
-                    : 5;
-            if (difficulty == HARD) depth = totalRemaining <= 18 ? 5 : 3;
-            int maxSamples = totalRemaining <= 20 ? 34
-                    : totalRemaining <= 34 ? 22 : 14;
-            if (difficulty == HARD) maxSamples = totalRemaining <= 20 ? 12 : 8;
+            int depth = totalRemaining <= 18 ? 7
+                    : 6;
+            if (difficulty == HARD) depth = totalRemaining <= 18 ? 5
+                    : totalRemaining <= 30 ? 4 : 3;
+            int maxSamples = totalRemaining <= 20 ? 48
+                    : totalRemaining <= 34 ? 32 : 22;
+            if (difficulty == HARD) maxSamples = totalRemaining <= 20 ? 14 : 10;
             int completedSamples = 0;
 
             while (completedSamples < maxSamples && !expired(searchDeadline)) {
@@ -6606,7 +6706,6 @@ final class PokerGame {
             int total = totalCards(hands);
             int generationLimit = total <= 18 ? 2_000 : (table == null ? 400 : 600);
             ArrayList<Play> legal = generatePerfectPlays(hands[currentPlayer], table, generationLimit);
-            orderPerfectRootPlays(legal, hands[currentPlayer], currentPlayer, landlord, table, lastPlayer);
             int keep = total <= 18 ? legal.size()
                     : (table == null ? 8 : 12);
             if (legal.size() > keep) legal = new ArrayList<>(legal.subList(0, keep));
@@ -6725,6 +6824,10 @@ final class PokerGame {
             ArrayList<Play> cached = perfectMoveCache.get(key);
             if (cached == null) {
                 cached = DoudizhuRules.generateLegalPlays(hand, table, limit);
+                // Non-root sorting depends only on the hand and table. The partner
+                // adjustment is a constant shift and pass is searched separately.
+                if (limit != Integer.MAX_VALUE && cached.size() > 1)
+                    orderPerfectRootPlays(cached, hand, 0, 0, table, -1);
                 // Bound retained objects as well as positions; keep recently reused subtrees.
                 while (!perfectMoveCache.isEmpty() && (perfectMoveCache.size() >= PERFECT_MOVE_CACHE_LIMIT
                         || cachedPlayCount + cached.size() > MAX_CACHED_PLAYS)) {
@@ -6769,6 +6872,375 @@ final class PokerGame {
                     alpha, beta, ply, deadlineNanos);
         }
 
+        // Only OMNISCIENT can enter this solver. The result is the landlord's
+        // win (+1) or the farmers' win (-1) under optimal play. Zero is UNKNOWN.
+        // Counts use 4 bits per rank, not physical card IDs. Any legal move of
+        // a descendant is a submultiset of one of the original seat's plays.
+        private static final class Line {
+            final long take;
+            final Combo combo;
+            final int priority;
+            Line(Play play) {
+                take=rankKey(play.cards);
+                combo=play.combo;
+                priority=combo.cardCount*32-combo.mainRank
+                        -(combo.type>=Combo.BOMB?112:0);
+            }
+        }
+
+        private static int comboCode(Combo c) {
+            if(c==null)return 0;
+            return (1+c.type) | (c.mainRank<<4) | (c.cardCount<<9) | (c.serialLength<<14);
+        }
+
+        private static final class Seat {
+            final Line[] all;
+            final Line[][] replies=new Line[32*32*16][];
+            final Line[] finish;
+            Seat(List<Card> hand) {
+                ArrayList<Play> full=DoudizhuRules.generateLegalPlays(hand,null,Integer.MAX_VALUE);
+                all=new Line[full.size()];
+                int length=2;
+                while(length<full.size()*2)length<<=1;
+                finish=new Line[length];
+                for(int i=0;i<all.length;i++){
+                    Line m=all[i]=new Line(full.get(i));
+                    int k=(int)mix64(m.take)&(length-1);
+                    while(finish[k]!=null)k=(k+1)&(length-1);
+                    finish[k]=m;
+                }
+                Arrays.sort(all,(a,b)->Integer.compare(b.priority,a.priority));
+            }
+            Line whole(long h) {
+                int mask=finish.length-1;
+                for(int k=(int)mix64(h)&mask;finish[k]!=null;k=(k+1)&mask)
+                    if(finish[k].take==h)return finish[k];
+                return null;
+            }
+            Line[] options(Combo table) {
+                if(table==null)return all;
+                // For canonical parsed combinations type and size imply serial length.
+                int key=comboCode(table)&16383;
+                Line[] moves=replies[key];
+                if(moves==null){
+                    int n=0;
+                    for(Line m:all)if(DoudizhuRules.beats(m.combo,table))n++;
+                    moves=new Line[n];
+                    int j=0;
+                    for(Line m:all)if(DoudizhuRules.beats(m.combo,table))moves[j++]=m;
+                    replies[key]=moves;
+                }
+                return moves;
+            }
+        }
+
+        // Persistent exact-only table. Check all three count vectors and the
+        // complete trick metadata after hashing. No timeout, depth bound, or
+        // likelihood estimate is ever stored here, even on cancellation.
+        private static long positionKey(long[] h,int meta){
+            return mix64(h[0]) ^ Long.rotateLeft(mix64(h[1]),21)
+                    ^ Long.rotateLeft(mix64(h[2]),42) ^ mix64(meta);
+        }
+
+        private static final class ProofTable {
+            static final int N=1<<18;
+            final long[] a=new long[N],b=new long[N],c=new long[N];
+            final int[] tag=new int[N];
+            int index(long[] h,int meta) {
+                return (int)positionKey(h,meta)&(N-1);
+            }
+            int lookup(long[] h,int k,int meta){
+                return (tag[k]&Integer.MAX_VALUE)==meta && a[k]==h[0] && b[k]==h[1] && c[k]==h[2]
+                        ? (tag[k]<0 ? -1:1) : 0;
+            }
+            void put(long[] h,int k,int meta,int result){
+                a[k]=h[0];b[k]=h[1];c[k]=h[2];tag[k]=result<0?meta|Integer.MIN_VALUE:meta;
+            }
+        }
+
+        private ProofTable proofs;
+        private DealProof continuation;
+        String decision="";
+        int completedDepth;
+        long proofNodes,proofHits;
+        boolean reusedRoot;
+
+        // Output is neutral about who is winning. All proof messages assume
+        // optimal replies by both teams. A depth limit is never a certificate.
+        String searchNote(long millis) {
+            String time = millis < 100 ? "不到0.1秒"
+                    : String.format(java.util.Locale.ROOT, "%.1f秒", millis / 1000.0);
+            String note;
+            switch (decision) {
+                case "已证胜": case "已证负": case "配合可胜":
+                    note = reusedRoot ? "之前算过" : "已算清";
+                    break;
+                case "限时估算": note = "时间到"; break;
+                case "深度上限": case "战术收束": case "排除败着":
+                    note = "按牌势出"; break;
+                case "让队友收尾": note = "给队友让牌"; break;
+                case "两手收尾": note = "两手出完"; break;
+                default: note = decision;
+            }
+            return note + " · " + time;
+        }
+
+        private final class DealProof {
+            final long[] h=new long[3];
+            final Seat[] seat=new Seat[3];
+            final int ll;
+            final long deadline;
+            long stop;
+            DealProof(List<Card>[] hands,int landlord,long deadline){
+                ll=landlord;this.deadline=deadline;
+                if(proofs==null)proofs=new ProofTable();
+                for(int i=0;i<3;i++){
+                    h[i]=rankKey(hands[i]);
+                    seat[i]=new Seat(hands[i]);
+                }
+            }
+            int next(int p, Combo t, int last, int passes, long take, Combo played){
+                int turn=(p+1)%3;
+                if(take==0)return passes==1?solve(last,null,last,0):solve(turn,t,last,1);
+                if(h[p]==take)return p==ll?1:-1;
+                h[p]-=take;
+                int result=solve(turn,played,p,0);
+                h[p]+=take;
+                return result;
+            }
+            // Probe all immediate children first, before a difficult first
+            // variation can evict an already proven continuation.
+            int probe(int p,Combo t,int last,int passes,Play play){
+                int turn=(p+1)%3;
+                long old=h[p];
+                if(play!=null){
+                    h[p]-=rankKey(play.cards);
+                    t=play.combo;last=p;passes=0;
+                }else if(passes==1){
+                    turn=last;t=null;passes=0;
+                }else passes=1;
+                int meta=tag(turn,t,last,passes);
+                int result=proofs.lookup(h,proofs.index(h,meta),meta);
+                h[p]=old;
+                if(result!=0)proofHits++;
+                return result;
+            }
+            int tag(int p,Combo t,int last,int passes){
+                return (1<<27) | (comboCode(t)<<7) | (ll<<5) | (p<<3)
+                        | (t==null?0:((last+1)<<1)|passes);
+            }
+            int solve(int p,Combo t,int last,int passes){
+                if(++proofNodes>=stop || ((proofNodes&255)==0 && expired(deadline)))return 0;
+                int side=p==ll?1:-1;
+                Seat moves=seat[p];
+                long hand=h[p];
+                Line whole=moves.whole(hand);
+                if(whole!=null && (t==null || DoudizhuRules.beats(whole.combo,t)))return side;
+                int meta=tag(p,t,last,passes);
+                int index=proofs.index(h,meta);
+                int cached=proofs.lookup(h,index,meta);
+                if(cached!=0){proofHits++;return cached;}
+                // Passing on a teammate's trick is often effective but never mandatory.
+                boolean letPartner=t!=null && p!=ll && last!=ll;
+                int result=-side;
+                if(letPartner)result=next(p,t,last,passes,0,null);
+                if(result==-side){
+                    Line[] legal=moves.options(t);
+                    for(Line m:legal){
+                        if((((hand|GUARDS)-m.take)&GUARDS)!=GUARDS)continue;
+                        result=next(p,t,last,passes,m.take,m.combo);
+                        if(result!=-side)break;
+                    }
+                }
+                if(result==-side && t!=null && !letPartner)
+                    result=next(p,t,last,passes,0,null);
+                if(result!=0)proofs.put(h,index,meta,result);
+                return result;
+            }
+            // Fair scheduling gives several candidate moves a chance to prove
+            // themselves before any single long variation exhausts the slice.
+            int[] classify(List<Play> legal,int p,Combo t,int last,int passes,
+                           boolean passFirst,boolean humanPartner){
+                int n=legal.size()+(t==null?0:1);
+                int[] status=new int[n];
+                int known=0;
+                for(int i=0;i<n;i++){
+                    int j=passFirst?(i+n-1)%n:i;
+                    int result=probe(p,t,last,passes,j<legal.size()?legal.get(j):null);
+                    status[j]=p==ll?result:-result;
+                    if(result!=0)known++;
+                    if(status[j]>0 && !humanPartner){reusedRoot=true;return status;}
+                }
+                if(known==n){reusedRoot=true;return status;}
+                for(long slice=4096;;slice=Math.min(1L<<40,slice*8)){
+                    int unknown=0;
+                    for(int i=0;i<n;i++){
+                        int j=passFirst?(i+n-1)%n:i;
+                        if(status[j]!=0)continue;
+                        if(expired(deadline))return status;
+                        Play m=j<legal.size()?legal.get(j):null;
+                        stop=proofNodes+slice;
+                        int value=next(p,t,last,passes,m==null?0:rankKey(m.cards),m==null?null:m.combo);
+                        status[j]=p==ll?value:-value;
+                        if(status[j]>0 && !humanPartner)return status;
+                        if(value==0)unknown++;
+                    }
+                    if(unknown==0)return status;
+                }
+            }
+            // Depth-limited fallback on the very same complete move templates.
+            // A seat's remaining ranks suffice for exact minimum-play partitioning.
+            // This cache and the depth TT are never used to certify a result.
+            long[] valueKeys;
+            int[] values;
+            long end, nodes;
+            int root;
+            boolean rootPartner;
+
+            void prepare(int player, boolean partner, long until) {
+                end=until;
+                root=player;
+                rootPartner=partner;
+                valueKeys=new long[1<<16];
+                values=new int[valueKeys.length];
+            }
+
+            boolean interrupted() {
+                if (perfectTimedOut) return true;
+                if ((++nodes & 511) == 0 && expired(end)) perfectTimedOut=true;
+                return perfectTimedOut;
+            }
+
+            // bits 16.. : minimum plays, 10..15 : card count, 0..9 : control.
+            int metrics(int p, long state) {
+                if(state==0)return 0;
+                int slot=(int)mix64(state)&(valueKeys.length-1);
+                if(valueKeys[slot]==state)return values[slot];
+                if(interrupted())return 0;
+                Seat moves=seat[p];
+                int turns=1;
+                if(moves.whole(state)==null){
+                    turns=21;
+                    // Every decomposition has a move using the lowest rank.
+                    long anchor=7L<<(Long.numberOfTrailingZeros(state)&~3);
+                    for(Line m:moves.all){
+                        if((m.take&anchor)==0 || (((state|GUARDS)-m.take)&GUARDS)!=GUARDS)continue;
+                        int more=metrics(p,state-m.take)>>>16;
+                        if(perfectTimedOut)return 0;
+                        turns=Math.min(turns,1+more);
+                        if(turns==2)break;
+                    }
+                }
+                int count=0, control=0;
+                for(long left=state;left!=0;){
+                    int shift=Long.numberOfTrailingZeros(left)&~3;
+                    int r=3+(shift>>2), n=(int)(left>>>shift)&7;
+                    count+=n;
+                    left&=~(7L<<shift);
+                    if(r>=14)control+=n*(r==17?34:r==16?27:r==15?18:8);
+                    if(n==4)control+=52+r;
+                    else if(n==3 && r>=12)control+=10;
+                    else if(n==2 && r>=14)control+=7;
+                }
+                if((state&0x0110000000000000L)==0x0110000000000000L)control+=72;
+                int value=(turns<<16)|(count<<10)|control;
+                valueKeys[slot]=state;
+                values[slot]=value;
+                return value;
+            }
+
+            int evaluate(int p, Combo t, int last, boolean canPlay) {
+                int a=(ll+1)%3,b=(ll+2)%3;
+                int l=metrics(ll,h[ll]),x=metrics(a,h[a]),y=metrics(b,h[b]);
+                int farmerCards=Math.min((x>>>10)&63,(y>>>10)&63), landlordCards=(l>>>10)&63;
+                int score=((Math.min(x,y)>>>16)-(l>>>16))*360
+                        +(farmerCards-landlordCards)*21+((l&1023)-Math.max(x&1023,y&1023))*4;
+                if(farmerCards<=2)score-=(3-farmerCards)*190+95;
+                if(landlordCards<=2)score+=(3-landlordCards)*215;
+                score+=p==ll?48:-48;
+                if(t!=null){
+                    score+=(last==ll?1:-1)*(t.type>=Combo.BOMB?120:68);
+                    score+=(p==ll?1:-1)*(canPlay?88:-105);
+                }
+                return root==ll?score:-score;
+            }
+
+            int search(int p, Combo t, int last, int passes, int depth,
+                       int alpha, int beta, int ply) {
+                if(interrupted())return 0;
+                boolean max=sameTeam(p,root,ll);
+                long hand=h[p];
+                Seat moves=seat[p];
+                Line whole=moves.whole(hand);
+                if(whole!=null && (t==null || DoudizhuRules.beats(whole.combo,t)))
+                    return max?PERFECT_WIN-ply:-PERFECT_WIN+ply;
+                Line[] options=moves.options(t);
+                int first=0;
+                while(first<options.length && (((hand|GUARDS)-options[first].take)&GUARDS)!=GUARDS)first++;
+                if(depth<=0)return evaluate(p,t,last,first<options.length);
+                int next=(p+1)%3;
+                if(first==options.length){
+                    return passes==1 ? search(last,null,last,0,depth-1,alpha,beta,ply+1)
+                            : search(next,t,last,1,depth-1,alpha,beta,ply+1);
+                }
+
+                int meta=tag(p,t,last,passes);
+                long key=positionKey(h,meta);
+                int idx=(int)key&PERFECT_TT_MASK;
+                int a=alpha,b=beta;
+                boolean match=perfectTtAges[idx]==perfectTtAge && perfectTtKeys[idx]==key;
+                long hint=match?perfectTtBestMasks[idx]:-1L;
+                if(match && perfectTtDepths[idx]>=depth){
+                    int v=fromTt(perfectTtValues[idx],ply);
+                    byte flag=perfectTtFlags[idx];
+                    if(flag==TT_EXACT)return v;
+                    if(flag==TT_LOWER)alpha=Math.max(alpha,v);
+                    else beta=Math.min(beta,v);
+                    if(alpha>=beta)return v;
+                }
+                // Always consider passing, even with a higher card available.
+                boolean passFirst=t!=null && (hint==0 || (hint<0 && p!=ll && last!=ll));
+                Line pv=hint>0?moves.whole(hint):null;
+                if(pv!=null && ((((hand|GUARDS)-hint)&GUARDS)!=GUARDS
+                        || (t!=null&&!DoudizhuRules.beats(pv.combo,t))))pv=null;
+                int best=max?-PERFECT_WIN-200:PERFECT_WIN+200;
+                long bestMove=0;
+                for(int i=-2;i<=options.length;i++){
+                    Line m;
+                    if(i==-2){if(pv==null)continue;m=pv;}
+                    else if(i==-1){if(!passFirst)continue;m=null;}
+                    else if(i==options.length){if(t==null||passFirst)break;m=null;}
+                    else{
+                        if(i<first)continue;
+                        m=options[i];
+                        if(m==pv || (((hand|GUARDS)-m.take)&GUARDS)!=GUARDS)continue;
+                    }
+                    int v;
+                    if(m==null){
+                        v=passes==1?search(last,null,last,0,depth-1,alpha,beta,ply+1)
+                                :search(next,t,last,1,depth-1,alpha,beta,ply+1);
+                    }else{
+                        h[p]=hand-m.take;
+                        v=search(next,m.combo,p,0,depth-1,alpha,beta,ply+1);
+                        h[p]=hand;
+                    }
+                    if(perfectTimedOut)return 0;
+                    if(max?v>best:v<best){best=v;bestMove=m==null?0:m.take;}
+                    if(max)alpha=Math.max(alpha,best);else beta=Math.min(beta,best);
+                    if(alpha>=beta)break;
+                }
+                if(!match || depth>=perfectTtDepths[idx]){
+                    perfectTtKeys[idx]=key;
+                    perfectTtValues[idx]=toTt(best,ply);
+                    perfectTtDepths[idx]=(short)depth;
+                    perfectTtFlags[idx]=best<=a?TT_UPPER:best>=b?TT_LOWER:TT_EXACT;
+                    perfectTtBestMasks[idx]=bestMove;
+                    perfectTtAges[idx]=perfectTtAge;
+                }
+                return best;
+            }
+        }
+
         private Play choosePerfectInfoPlay(int player, List<Card>[] sourceHands,
                                            Combo table, int lastPlayer, int passCount,
                                            int landlord, long deadlineNanos) {
@@ -6779,28 +7251,70 @@ final class PokerGame {
                     new ArrayList<>(sourceHands[2])
             };
             for (ArrayList<Card> cards : searchHands) cards.sort(CARD_COMPARATOR);
-            beginPerfectSearchCaches();
-
-            ArrayList<Play> legal = generatePerfectPlays(searchHands[player], table, 2_400);
-            if (legal.isEmpty()) return null;
-            for (Play play : legal) if (play.cards.size() == searchHands[player].size()) return play;
+            decision="限时估算";completedDepth=0;proofNodes=proofHits=0;reusedRoot=false;
+            ArrayList<Play> legal = generatePerfectPlays(searchHands[player], table, Integer.MAX_VALUE);
+            if (legal.isEmpty()) {decision="无牌可压";return null;}
+            for (Play play : legal) if (play.cards.size() == searchHands[player].size()) {
+                decision="直接出完";return play;
+            }
+            if(table==null && legal.size()==1){decision="唯一走法";return legal.get(0);}
             int next = (player + 1) % 3, other = (player + 2) % 3;
-            if (table != null && player != landlord && lastPlayer >= 0 && lastPlayer != landlord
-                    && lastPlayer != player && (passCount == 1 || !canBeat(searchHands[landlord], table))
-                    && wholeHandCombo(searchHands[lastPlayer]).valid()) return null;
-            Play exit = guaranteedExit(legal, searchHands[player],
-                    new int[][]{countRanks(searchHands[next]), countRanks(searchHands[other])},
-                    new int[]{searchHands[next].size(), searchHands[other].size()});
-            if (exit != null) return exit;
-            orderPerfectRootPlays(legal, searchHands[player], player, landlord, table, lastPlayer);
-
-            Play completedBest = legal.get(0);
             boolean teammateLed = table != null && player != landlord && lastPlayer >= 0
                     && lastPlayer != landlord && lastPlayer != player;
             boolean partnerKeepsLead = teammateLed && (passCount == 1 || !canBeat(searchHands[landlord], table));
-            if (partnerKeepsLead) completedBest = null;
-
-            int totalCards = totalCards(searchHands);
+            if (partnerKeepsLead && wholeHandCombo(searchHands[lastPlayer]).valid()) {
+                decision="让队友收尾";return null;
+            }
+            Play exit = guaranteedExit(legal, searchHands[player],
+                    new int[][]{countRanks(searchHands[next]), countRanks(searchHands[other])},
+                    new int[]{searchHands[next].size(), searchHands[other].size()});
+            if (exit != null){decision="两手收尾";return exit;}
+            orderPerfectRootPlays(legal, searchHands[player], player, landlord, table, lastPlayer);
+            boolean allowPass=table!=null;
+            int totalCards=totalCards(searchHands);
+            boolean partner=humanPlayer>=0 && humanTeammate(humanPlayer,player,landlord);
+            long now=nowNanos();
+            long left=deadlineNanos==Long.MAX_VALUE?26_000_000_000L:deadlineNanos-now;
+            if(left>1_000_000L && !expired(deadlineNanos)){
+                // A caller may use Long.MAX_VALUE as an open deadline.
+                left=Math.min(left,26_000_000_000L);
+                long share=totalCards<=26?left*4/5:totalCards<=34?left/2:totalCards<=42?left/6:left/20;
+                long stop=now+Math.min(share,totalCards>40?650_000_000L:9_000_000_000L);
+                DealProof proof=new DealProof(searchHands,landlord,stop);
+                int[] scores=proof.classify(legal,player,table,lastPlayer,passCount,partnerKeepsLead,partner);
+                int best=-1;
+                for(int v:scores)best=Math.max(best,v);
+                // Do not require a real partner to find a single unnatural reply.
+                // Retain the existing human-response model among proven candidates.
+                if(best>0 && !partner){
+                    decision="已证胜";
+                    for(int k=0;k<scores.length;k++)if(scores[k]>0)
+                        return k==legal.size()?null:legal.get(k);
+                }
+                if(best>=0){
+                    if(allowPass && scores[legal.size()]<best)allowPass=partnerKeepsLead=false;
+                    for(int k=legal.size()-1;k>=0;k--)if(scores[k]<best)legal.remove(k);
+                    if(best==1)decision="配合可胜";
+                    if(legal.size()+(allowPass?1:0)==1){
+                        if(best==0)decision="排除败着";
+                        return legal.isEmpty()?null:legal.get(0);
+                    }
+                }else decision="已证负";
+                // A solved loss still deserves resistance. Prefer lines that delay
+                // the loss or require accurate replies, without spending 26 seconds.
+                if(best!=0){
+                    long extra=best<0?80_000_000L:400_000_000L;
+                    long clock=nowNanos();
+                    if(clock!=Long.MAX_VALUE)deadlineNanos=Math.min(deadlineNanos,clock+extra);
+                }
+                if(!expired(deadlineNanos)){
+                    proof.prepare(player,partner,deadlineNanos);
+                    continuation=proof;
+                }
+            }
+            Play completedBest = partnerKeepsLead ? null : legal.get(0);
+            if (continuation == null) return completedBest;
+            beginPerfectSearchCaches();
             int maxDepth = totalCards <= 18 ? 64
                     : totalCards <= 26 ? 40
                     : totalCards <= 38 ? 28 : 20;
@@ -6862,7 +7376,7 @@ final class PokerGame {
                     if (iterationBestScore >= PERFECT_WIN - 50) break;
                 }
 
-                if (!perfectTimedOut && table != null && !partnerKeepsLead) {
+                if (!perfectTimedOut && allowPass && !partnerKeepsLead) {
                     int passScore;
                     if (!explored) {
                         passScore = searchPerfectPass(searchHands, player, table,
@@ -6885,10 +7399,15 @@ final class PokerGame {
                     }
                 }
 
-                if (perfectTimedOut) break;
+                if (perfectTimedOut || expired(deadlineNanos)) break;
+                completedDepth=depth;
                 completedBest = iterationBest;
                 preferredRootMask = playMask(iterationBest);
-                if (Math.abs(iterationBestScore) >= PERFECT_WIN - 50) break;
+                if (Math.abs(iterationBestScore) >= PERFECT_WIN - 50) {
+                    if(decision.equals("限时估算"))decision="战术收束";
+                    break;
+                }
+                if(depth==maxDepth && decision.equals("限时估算"))decision="深度上限";
             }
             return completedBest;
         }
@@ -6899,201 +7418,49 @@ final class PokerGame {
                                   int alpha, int beta, int ply, long deadlineNanos) {
             if (expired(deadlineNanos)) {
                 perfectTimedOut = true;
-                return evaluatePerfectState(hands, currentPlayer, table,
-                        lastPlayer, landlord, rootPlayer, ply);
+                return 0;
             }
-
-            for (int p = 0; p < 3; p++) {
-                if (hands[p].isEmpty()) {
-                    return sameTeam(p, rootPlayer, landlord)
-                            ? PERFECT_WIN - ply : -PERFECT_WIN + ply;
-                }
+            // Keep the first real teammate response on physical cards. The
+            // response model only sees that player's hand and public counts.
+            boolean partnerSoon = continuation.rootPartner && depth > 0 &&
+                    (ply == 1 || (ply == 2 && currentPlayer == humanPlayer));
+            if (!partnerSoon) {
+                for (int p = 0; p < 3; p++) continuation.h[p] = rankKey(hands[p]);
+                return continuation.search(currentPlayer, table, lastPlayer, passCount,
+                        depth, alpha, beta, ply);
             }
-            if (depth <= 0) {
-                return evaluatePerfectState(hands, currentPlayer, table,
-                        lastPlayer, landlord, rootPlayer, ply);
-            }
-
-
-            Combo finish = wholeHandCombo(hands[currentPlayer]);
+            ArrayList<Card> hand = hands[currentPlayer];
+            Combo finish = wholeHandCombo(hand);
             if (finish.valid() && (table == null || DoudizhuRules.beats(finish, table)))
-                return sameTeam(currentPlayer, rootPlayer, landlord) ? PERFECT_WIN - ply : -PERFECT_WIN + ply;
-            if (table != null && !canBeat(hands[currentPlayer], table))
+                return sameTeam(currentPlayer, rootPlayer, landlord)
+                        ? PERFECT_WIN - ply : -PERFECT_WIN + ply;
+            if (table != null && !canBeat(hand, table))
                 return searchPerfectPass(hands, currentPlayer, table, lastPlayer, passCount,
-                        landlord, rootPlayer, depth - 1, alpha, beta, ply + 1, deadlineNanos);
-            if (ply <= 2 && humanTeammate(currentPlayer, rootPlayer, landlord)) {
+                        landlord, rootPlayer, depth, alpha, beta, ply + 1, deadlineNanos);
+            if (currentPlayer == humanPlayer)
                 return evaluateHumanChoices(hands, currentPlayer, table, lastPlayer, passCount,
                         landlord, rootPlayer, depth, ply, deadlineNanos, true);
+
+            // Landlord between the two farmers. Examine every legal interruption
+            // before consulting the human response model on the next ply.
+            int best = PERFECT_WIN + 200;
+            if (table != null) {
+                best = searchPerfectPass(hands, currentPlayer, table, lastPlayer, passCount,
+                        landlord, rootPlayer, depth - 1, alpha, beta, ply + 1, deadlineNanos);
+                beta = Math.min(beta, best);
             }
-
-            long key = perfectStateHash(hands, currentPlayer, table, lastPlayer,
-                    passCount, landlord);
-            // The next human reply is modeled explicitly; future turns are replanned after observation.
-            // Separate early policy nodes from ordinary deeper TT entries for the same cards/table.
-            if (humanPlayer >= 0 && rootPlayer != landlord && humanPlayer != landlord && ply <= 2)
-                key ^= mix64(0x713A5C49D28EL + ply);
-            int originalAlpha = alpha;
-            int originalBeta = beta;
-            int ttIndex = (int) key & PERFECT_TT_MASK;
-            boolean ttMatch = perfectTtAges[ttIndex] == perfectTtAge
-                    && perfectTtKeys[ttIndex] == key;
-            long ttBestMask = ttMatch ? perfectTtBestMasks[ttIndex] : -1L;
-            if (ttMatch && (perfectTtDepths[ttIndex] & 0xFFFF) >= depth) {
-                int ttValue = fromTt(perfectTtValues[ttIndex], ply);
-                byte flag = perfectTtFlags[ttIndex];
-                if (flag == TT_EXACT) return ttValue;
-                if (flag == TT_LOWER) alpha = Math.max(alpha, ttValue);
-                else if (flag == TT_UPPER) beta = Math.min(beta, ttValue);
-                if (alpha >= beta) return ttValue;
-            }
-
-            int total = totalCards(hands);
-            int generationLimit = total <= 18 ? 1_300
-                    : total <= 26 ? (table == null ? 400 : 650)
-                    : (table == null ? 260 : 460);
-            ArrayList<Play> legal = generatePerfectPlays(
-                    hands[currentPlayer], table, generationLimit);
-            boolean maximizing = sameTeam(currentPlayer, rootPlayer, landlord);
-            orderPerfectRootPlays(legal, hands[currentPlayer], currentPlayer, landlord, table, lastPlayer);
-            if (ttBestMask > 0L) promotePerfectMove(legal, ttBestMask);
-
-            int keep = total <= 18 ? legal.size()
-                    : total <= 26 ? (table == null ? 144 : 240)
-                    : (table == null ? 96 : 190);
-            if (legal.size() > keep) legal = new ArrayList<>(legal.subList(0, keep));
-
-            int best = maximizing ? -PERFECT_WIN - 200 : PERFECT_WIN + 200;
-            long bestMask = 0L;
-            boolean explored = false;
-            boolean passFirst = table != null && ttMatch && ttBestMask == 0L;
-
-            if (passFirst) {
-                int value = searchPerfectPass(hands, currentPlayer, table,
-                        lastPlayer, passCount, landlord, rootPlayer,
-                        depth - 1, alpha, beta, ply + 1, deadlineNanos);
-                if (!perfectTimedOut) {
-                    explored = true;
-                    best = value;
-                    bestMask = 0L;
-                    if (maximizing) alpha = Math.max(alpha, best);
-                    else beta = Math.min(beta, best);
-                }
-            }
-
-            for (Play play : legal) {
-                if (perfectTimedOut || expired(deadlineNanos)) {
-                    perfectTimedOut = true;
-                    break;
-                }
-                if (alpha >= beta) break;
-                ArrayList<Card> actingHand = hands[currentPlayer];
-                removeCards(actingHand, play.cards);
-                int value;
+            for (Play play : generatePerfectPlays(hand, table, Integer.MAX_VALUE)) {
+                if (perfectTimedOut || alpha >= beta) break;
+                removeCards(hand, play.cards);
                 try {
-                    if (actingHand.isEmpty()) {
-                        value = sameTeam(currentPlayer, rootPlayer, landlord)
-                                ? PERFECT_WIN - ply : -PERFECT_WIN + ply;
-                    } else if (!explored) {
-                        value = perfectSearch(hands, (currentPlayer + 1) % 3,
-                                play.combo, currentPlayer, 0, landlord, rootPlayer,
-                                depth - 1, alpha, beta, ply + 1, deadlineNanos);
-                    } else if (maximizing) {
-                        value = perfectSearch(hands, (currentPlayer + 1) % 3,
-                                play.combo, currentPlayer, 0, landlord, rootPlayer,
-                                depth - 1, alpha, Math.min(beta, alpha + 1),
-                                ply + 1, deadlineNanos);
-                        if (!perfectTimedOut && value > alpha && value < beta) {
-                            value = perfectSearch(hands, (currentPlayer + 1) % 3,
-                                    play.combo, currentPlayer, 0, landlord, rootPlayer,
-                                    depth - 1, alpha, beta, ply + 1, deadlineNanos);
-                        }
-                    } else {
-                        value = perfectSearch(hands, (currentPlayer + 1) % 3,
-                                play.combo, currentPlayer, 0, landlord, rootPlayer,
-                                depth - 1, Math.max(alpha, beta - 1), beta,
-                                ply + 1, deadlineNanos);
-                        if (!perfectTimedOut && value < beta && value > alpha) {
-                            value = perfectSearch(hands, (currentPlayer + 1) % 3,
-                                    play.combo, currentPlayer, 0, landlord, rootPlayer,
-                                    depth - 1, alpha, beta, ply + 1, deadlineNanos);
-                        }
-                    }
+                    int value = perfectSearch(hands, (currentPlayer + 1) % 3, play.combo,
+                            currentPlayer, 0, landlord, rootPlayer, depth - 1,
+                            alpha, beta, ply + 1, deadlineNanos);
+                    best = Math.min(best, value);
+                    beta = Math.min(beta, best);
                 } finally {
-                    actingHand.addAll(play.cards);
+                    hand.addAll(play.cards);
                 }
-                if (perfectTimedOut) break;
-                explored = true;
-
-                if (maximizing) {
-                    if (value > best) {
-                        best = value;
-                        bestMask = playMask(play);
-                    }
-                    if (best > alpha) alpha = best;
-                } else {
-                    if (value < best) {
-                        best = value;
-                        bestMask = playMask(play);
-                    }
-                    if (best < beta) beta = best;
-                }
-            }
-
-            if (!perfectTimedOut && table != null && !passFirst && alpha < beta) {
-                int value;
-                if (!explored) {
-                    value = searchPerfectPass(hands, currentPlayer, table,
-                            lastPlayer, passCount, landlord, rootPlayer,
-                            depth - 1, alpha, beta, ply + 1, deadlineNanos);
-                } else if (maximizing) {
-                    value = searchPerfectPass(hands, currentPlayer, table,
-                            lastPlayer, passCount, landlord, rootPlayer,
-                            depth - 1, alpha, Math.min(beta, alpha + 1),
-                            ply + 1, deadlineNanos);
-                    if (!perfectTimedOut && value > alpha && value < beta) {
-                        value = searchPerfectPass(hands, currentPlayer, table,
-                                lastPlayer, passCount, landlord, rootPlayer,
-                                depth - 1, alpha, beta, ply + 1, deadlineNanos);
-                    }
-                } else {
-                    value = searchPerfectPass(hands, currentPlayer, table,
-                            lastPlayer, passCount, landlord, rootPlayer,
-                            depth - 1, Math.max(alpha, beta - 1), beta,
-                            ply + 1, deadlineNanos);
-                    if (!perfectTimedOut && value < beta && value > alpha) {
-                        value = searchPerfectPass(hands, currentPlayer, table,
-                                lastPlayer, passCount, landlord, rootPlayer,
-                                depth - 1, alpha, beta, ply + 1, deadlineNanos);
-                    }
-                }
-                if (!perfectTimedOut) {
-                    explored = true;
-                    if (maximizing) {
-                        if (value > best) { best = value; bestMask = 0L; }
-                        if (best > alpha) alpha = best;
-                    } else {
-                        if (value < best) { best = value; bestMask = 0L; }
-                        if (best < beta) beta = best;
-                    }
-                }
-            }
-
-            if (!explored || perfectTimedOut) {
-                return evaluatePerfectState(hands, currentPlayer, table,
-                        lastPlayer, landlord, rootPlayer, ply);
-            }
-
-            byte flag = best <= originalAlpha ? TT_UPPER
-                    : best >= originalBeta ? TT_LOWER : TT_EXACT;
-            int oldDepth = perfectTtDepths[ttIndex] & 0xFFFF;
-            if (perfectTtAges[ttIndex] != perfectTtAge
-                    || perfectTtKeys[ttIndex] != key || depth >= oldDepth) {
-                perfectTtKeys[ttIndex] = key;
-                perfectTtValues[ttIndex] = toTt(best, ply);
-                perfectTtDepths[ttIndex] = (short) Math.min(32_767, depth);
-                perfectTtFlags[ttIndex] = flag;
-                perfectTtBestMasks[ttIndex] = bestMask;
-                perfectTtAges[ttIndex] = perfectTtAge;
             }
             return best;
         }
@@ -7272,26 +7639,6 @@ final class PokerGame {
 
         private int totalCards(List<Card>[] hands) {
             return hands[0].size() + hands[1].size() + hands[2].size();
-        }
-
-        private long perfectStateHash(List<Card>[] hands, int currentPlayer,
-                                      Combo table, int lastPlayer, int passCount,
-                                      int landlord) {
-            long h0 = handMask(hands[0]);
-            long h1 = handMask(hands[1]);
-            long h2 = handMask(hands[2]);
-            long hash = mix64(h0 ^ 0x9E3779B97F4A7C15L)
-                    ^ Long.rotateLeft(mix64(h1 ^ 0xD6E8FEB86659FD93L), 21)
-                    ^ Long.rotateLeft(mix64(h2 ^ 0xA0761D6478BD642FL), 42);
-            long meta = currentPlayer | ((long) (lastPlayer + 1) << 3)
-                    | ((long) passCount << 6) | ((long) landlord << 8);
-            if (table != null) {
-                meta |= ((long) (table.type + 1) << 12)
-                        | ((long) table.mainRank << 18)
-                        | ((long) table.cardCount << 23)
-                        | ((long) table.serialLength << 29);
-            }
-            return hash ^ mix64(meta + 0xE7037ED1A0B428DBL);
         }
 
         private static long mix64(long z) {
@@ -9366,7 +9713,7 @@ final class Lobby extends Page {
         a.ring(32,cy+6,4,1.8f,WHITE);a.dot(44,cy+6,5,0xFFFFC067);
         a.left("棋牌多合一",70,cy,25,INK,true);
         a.rect(318,cy-14,65,28,14,0xFFE9EFF7);
-        a.text("v2.0.2",350,cy,13,MUTED,true);
+        a.text("v2.1.0",350,cy,13,MUTED,true);
         for(int i=0;i<4;i++){
             float x=pad+191*(i%2),y=header+(i/2)*(row+gap);
             a.rect(x,y+3,177,row,22,0x09284060);
@@ -9447,6 +9794,13 @@ final class Lobby extends Page {
         }
     }
     private void chess(){
+        a.c.save();
+        a.c.rotate(5);
+        a.rect(-62,-59,126,126,16,0x17A46C37);
+        a.rect(-63,-60,126,126,16,0xFFE5BD8E);
+        a.grad(-63,-63,126,126,16,0xFFFFFEFA,0xFFFFF4E2);
+        a.border(-63,-63,126,126,16,1,0xFFE8C89D);
+        a.c.restore();
         disc(-24,-15,-10,"将",0xFF4A3524);
         disc(24,13,9,"帅",0xFFB6342A);
     }
@@ -9915,6 +10269,253 @@ public final class ArcadeRegression {
     public static void main(String[] args){
         exhaust(false);exhaust(true);miniPlay();
         System.out.println("Arcade regressions passed");
+    }
+}
+'''
+
+# ==================== tests/com/gomoku/app/ProofBenchmark.java ====================
+FILES['tests/com/gomoku/app/ProofBenchmark.java'] = r'''package com.gomoku.app;
+
+import java.util.*;
+import static com.gomoku.app.PokerGame.*;
+
+/** Same positions for any version. Independent subset minimax uses physical cards,
+ * different state encoding, no move generator, ordering or caches from AiEngine.
+ * Card parsing and comparison are intentionally shared with the actual game. */
+public class ProofBenchmark {
+    private final Map<Long,Boolean> memo=new HashMap<>();
+    private final int[] hands=new int[3];
+    private final ArrayList<Choice>[] legal;
+    private int landlord;
+    static final class Choice{
+        int bits;
+        Combo combo;
+        Choice(int b, Combo c){bits=b;combo=c;}
+    }
+    @SuppressWarnings("unchecked")
+    ProofBenchmark(ArrayList<Card>[] input,int ll){
+        landlord=ll;
+        legal=new ArrayList[3];
+        for(int i=0;i<3;i++){
+            legal[i]=new ArrayList<>();
+            int n=input[i].size();
+            if(n>9)throw new IllegalArgumentException();
+            hands[i]=(1<<n)-1;
+            for(int s=1;s<=hands[i];s++){
+                ArrayList<Card> cards=new ArrayList<>();
+                for(int k=0;k<n;k++)if((s&(1<<k))!=0)cards.add(input[i].get(k));
+                Combo c=DoudizhuRules.parse(cards);
+                if(c.valid())legal[i].add(new Choice(s,c));
+            }
+            legal[i].sort((a,b)->b.combo.cardCount-a.combo.cardCount);
+        }
+    }
+    boolean win(int p,Combo table,int passed){
+        long meta=table==null?0:1+table.type+32*(table.mainRank+32*(table.cardCount+32*table.serialLength));
+        long key=hands[0]|(hands[1]<<9)|(hands[2]<<18)|((long)p<<27)|((long)passed<<29)|(meta<<30);
+        Boolean v=memo.get(key);
+        if(v!=null)return v;
+        boolean landlordPlays=p==landlord, result=!landlordPlays;
+        for(Choice q:legal[p]) {
+            if((q.bits&hands[p])!=q.bits || (table!=null&&!DoudizhuRules.beats(q.combo,table)))continue;
+            hands[p]^=q.bits;
+            result=hands[p]==0?landlordPlays:win((p+1)%3,q.combo,0);
+            hands[p]^=q.bits;
+            if(result==landlordPlays)break;
+        }
+        if(result!=landlordPlays && table!=null)result=win((p+1)%3,passed==0?table:null,1-passed);
+        memo.put(key,result);
+        return result;
+    }
+    boolean achieved(int p,List<Card> hand,Play move,Combo table,int passes){
+        if(move==null){
+            if(table==null)throw new AssertionError("pass on lead");
+            return win((p+1)%3,passes==0?table:null,1-passes);
+        }
+        Combo c=DoudizhuRules.parse(move.cards);
+        if(!c.valid()||(table!=null&&!DoudizhuRules.beats(c,table)))throw new AssertionError("illegal");
+        int backup=hands[p];
+        for(Card card:move.cards){
+            int index=hand.indexOf(card);
+            if(index<0 || (hands[p]&(1<<index))==0)throw new AssertionError("foreign/duplicate card");
+            hands[p]^=1<<index;
+        }
+        boolean won=hands[p]==0?p==landlord:win((p+1)%3,c,0);
+        hands[p]=backup;
+        return won;
+    }
+    @SuppressWarnings("unchecked")
+    public static void main(String[] args) throws Exception {
+        int count=Integer.parseInt(args[0]),n=Integer.parseInt(args[1]);
+        long budget=Long.parseLong(args[2]);
+        boolean check=n<=9;
+        long[] ms=new long[count];
+        int ok=0,winnable=0,found=0;
+        AiEngine ai=new AiEngine();
+        java.lang.reflect.Field why=null;
+        try{why=AiEngine.class.getDeclaredField("decision");why.setAccessible(true);}catch(NoSuchFieldException ignored){}
+        for(int i=-4;i<count;i++){
+            ArrayList<Card> deck=AiEngine.fullDeck();
+            Collections.shuffle(deck,new Random(731047L+997L*i+n*13L));
+            ArrayList<Card>[] h=new ArrayList[3];
+            int ll=(i+6)%3,p=(i+7)%2+1;
+            int a=0;
+            for(int j=0;j<3;j++){
+                int b=a+n+(n==17&&j==ll?3:0);
+                h[j]=new ArrayList<>(deck.subList(a,b));a=b;
+            }
+            int passes=0;
+            Combo table=null;
+            if((i&1)==1 && n<17){
+                table=DoudizhuRules.parse(deck.subList(a,a+1));
+                passes=(i>>1)&1;
+            }
+            int last=table==null?-1:(p+2-passes)%3;
+            if(n==17)p=ll;
+            int[] sizes={h[0].size(),h[1].size(),h[2].size()};
+            long t=System.nanoTime();
+            Play move=ai.choosePlay(p,h[p],table,last,passes,ll,sizes,Collections.emptyList(),
+                    Collections.emptyList(),h,AiEngine.OMNISCIENT,t+1000000L*(i<0?Math.min(budget,40):budget));
+            long time=System.nanoTime()-t;
+            if(i<0)continue;
+            ms[i]=time;
+            String note=why==null?"old":why.get(ai).toString();
+            if(check){
+                ProofBenchmark oracle=new ProofBenchmark(h,ll);
+                boolean can=oracle.win(p,table,passes)==(ll==p);
+                boolean wins=oracle.achieved(p,h[p],move,table,passes)==(ll==p);
+                if(can)winnable++;
+                if(wins)found++;
+                if(wins==can)ok++;
+                else System.out.println("miss "+i+" "+note);
+                if((note.equals("已证胜")&&!wins)||(note.equals("已证负")&&can))
+                    throw new AssertionError("bad proof "+i);
+            }
+            System.out.printf(Locale.ROOT,"%d %.3f %s%n",i,time/1e6,note);
+        }
+        Arrays.sort(ms);
+        if(!check){
+            System.out.printf(Locale.ROOT,"n=%d ms=%d timing only, avg=%.3f median=%.3f p90=%.3f%n",n,budget,
+                    Arrays.stream(ms).average().orElse(0)/1e6,ms[count/2]/1e6,ms[count*9/10]/1e6);
+            return;
+        }
+        System.out.printf(Locale.ROOT,"n=%d ms=%d ok=%d/%d wins=%d/%d avg=%.3f median=%.3f p90=%.3f%n",n,budget,ok,count,found,winnable,
+                Arrays.stream(ms).average().orElse(0)/1e6,ms[count/2]/1e6,ms[count*9/10]/1e6);
+    }
+}
+'''
+
+# ==================== tests/com/gomoku/app/ProofRegression.java ====================
+FILES['tests/com/gomoku/app/ProofRegression.java'] = r'''package com.gomoku.app;
+
+import java.util.*;
+import java.lang.reflect.*;
+import static com.gomoku.app.PokerGame.*;
+
+public final class ProofRegression {
+    static int checks;
+    static void check(boolean ok,String msg) {
+        checks++;
+        if(!ok)throw new AssertionError(msg);
+    }
+    static Play move(AiEngine ai,ArrayList<Card>[] h,int p,int ll,Combo table,int passes,long ms) {
+        int[] sizes={h[0].size(),h[1].size(),h[2].size()};
+        int last=table==null?-1:(p+2-passes)%3;
+        return ai.choosePlay(p,h[p],table,last,passes,ll,sizes,Collections.emptyList(),
+                Collections.emptyList(),h,AiEngine.OMNISCIENT,System.nanoTime()+ms*1_000_000L);
+    }
+
+    @SuppressWarnings("unchecked")
+    static void checkProofs() {
+        Random random=new Random(430280);
+        AiEngine ai=new AiEngine();
+        int proofs=0, reused=0, won=0, lost=0;
+        for(int i=0;i<68;i++) {
+            ArrayList<Card> deck=AiEngine.fullDeck();
+            Collections.shuffle(deck,random);
+            ArrayList<Card>[] h=new ArrayList[3];
+            int from=0;
+            for(int j=0;j<3;j++){
+                int n=3+random.nextInt(4);
+                h[j]=new ArrayList<>(deck.subList(from,from+n));from+=n;
+            }
+            // Different landlord, pass count and next player on identical cards.
+            // The independent solver enumerates physical subsets, including splits.
+            for(int mode=0;mode<6;mode++) {
+                int ll=(mode+i)%3,p=1+(mode/3);
+                Combo t=null;int passes=0;
+                if(mode%3!=0) {
+                    List<Play> options=DoudizhuRules.generateLegalPlays(deck.subList(from,from+10),null,10000);
+                    t=options.get((i*7+mode/3)%options.size()).combo;
+                    passes=(mode-1)%3;
+                }
+                ai.setHumanPlayer(i%3==1?0:-1);
+                ProofBenchmark oracle=new ProofBenchmark(h,ll);
+                boolean canWin=oracle.win(p,t,passes)==(p==ll);
+                if(canWin)won++;else lost++;
+                for(int k=0;k<2;k++){
+                    Play play=move(ai,h,p,ll,t,passes,1200);
+                    boolean wins=oracle.achieved(p,h[p],play,t,passes)==(p==ll);
+                    check(wins==canWin,"missed endgame "+i+" "+mode+" "+ai.decision);
+                    if(ai.decision.equals("已证胜") || ai.decision.equals("配合可胜")){
+                        check(wins,"wrong win certificate");proofs++;
+                    }
+                    if(ai.decision.equals("已证负")){
+                        check(!canWin,"wrong loss certificate");proofs++;
+                    }
+                    if(ai.reusedRoot){
+                        check(ai.proofHits>0 && ai.searchNote(6).startsWith("之前算过"),"false reuse note");
+                        reused++;
+                    }
+                }
+            }
+        }
+        check(proofs>0&&reused>0&&won>0&&lost>0,"did not exercise proof and reuse");
+        System.out.printf("Proof: %d winnable, %d losing, %d certificates in two runs, %d reused%n",won,lost,proofs,reused);
+        ArrayList<Card> deck=AiEngine.fullDeck();
+        ArrayList<Card>[] h=new ArrayList[3];
+        Collections.shuffle(deck,random);
+        for(int i=0;i<3;i++)h[i]=new ArrayList<>(deck.subList(17*i,17*(i+1)));
+        Play fallback=move(ai,h,1,1,null,0,0);
+        check(fallback!=null && DoudizhuRules.parse(fallback.cards).valid(),"timeout must return legal card");
+        check(!ai.reusedRoot && ai.completedDepth==0 && ai.searchNote(10).startsWith("时间到"),"stale decision");
+        check(ai.searchNote(0).contains("不到0.1秒"),"submillisecond timing");
+    }
+
+    static void checkHistory() throws Exception {
+        BoardEngine b=new BoardEngine();
+        Method index=BoardEngine.class.getDeclaredMethod("x_indexRecord");
+        index.setAccessible(true);
+        Random r=new Random(831);
+        for(int j=0;j<60;j++){
+            b.x_positionHistory.clear();
+            for(int i=0;i<20+j*2;i++)b.x_positionHistory.add((long)r.nextInt(40)*1024);
+            for(int i=0;i<18;i++){
+                b.x_pathHashes[i]=(long)r.nextInt(40)*1024;
+                b.x_pathMoves[i]=i==6 && j%2==0?-1:3;
+            }
+            b.x_pathHashes[0]=b.x_positionHistory.get(b.x_positionHistory.size()-1);
+            boolean[] expected=new boolean[18];
+            for(int ply=0;ply<18;ply++){
+                long key=b.x_pathHashes[ply];
+                int hits=0;boolean barrier=false;
+                for(int i=ply;i>=0;i--){
+                    if(i>0&&b.x_pathMoves[i]==-1){barrier=true;break;}
+                    if(b.x_pathHashes[i]==key)hits++;
+                }
+                if(!barrier)for(int k=0;k<b.x_positionHistory.size()-1;k++)
+                    if(b.x_positionHistory.get(k)==key)hits++;
+                expected[ply]=hits>=3;
+            }
+            index.invoke(b);
+            for(int ply=0;ply<18;ply++)
+                check(b.x_isRepetition(b.x_pathHashes[ply],ply)==expected[ply],"record collision or boundary");
+        }
+    }
+    public static void main(String[] args)throws Exception {
+        checkHistory();
+        checkProofs();
+        System.out.println("PASS certificates, repeated searches, timeout labels and repetition history: "+checks);
     }
 }
 '''
@@ -10580,10 +11181,14 @@ def generate_sounds(output):
     save("hint_pair", soft, 7250*gain*max(map(abs, soft))/max(map(abs, buf)))
 
 
-def generate(output):
+def generate(output, coexist=False):
     output = Path(output).expanduser().resolve()
     output.mkdir(parents=True, exist_ok=True)
     for name, content in FILES.items():
+        if coexist and name == "app/build.gradle":
+            content = content.replace('applicationId "com.gomoku.app"', 'applicationId "com.gomoku.app.proof"')
+        if coexist and name == "app/src/main/AndroidManifest.xml":
+            content = content.replace('android:label="棋牌多合一"', 'android:label="棋牌多合一（共存）"')
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8", newline="")
@@ -10592,6 +11197,10 @@ def generate(output):
         raise ValueError("Gradle Wrapper 校验失败，请重新下载完整的 build_project.py")
     (output / "gradle/wrapper/gradle-wrapper.jar").write_bytes(wrapper)
     for name in ("gradlew", "scripts/test_ai.sh"):
+        if coexist and name == "app/build.gradle":
+            content = content.replace('applicationId "com.gomoku.app"', 'applicationId "com.gomoku.app.proof"')
+        if coexist and name == "app/src/main/AndroidManifest.xml":
+            content = content.replace('android:label="棋牌多合一"', 'android:label="棋牌多合一（共存）"')
         target = output / name
         target.chmod(target.stat().st_mode | 0o111)
     drawable = output / "app/src/main/res/drawable-nodpi"
@@ -10607,11 +11216,12 @@ def generate(output):
         (drawable / "app_icon.png").unlink(missing_ok=True)
         (drawable / "app_icon.xml").write_text(FALLBACK_ICON, encoding="utf-8")
     print("已生成完整工程：" + str(output))
-    print("棋牌多合一 2.0.2 (17)，已生成五款游戏、象棋与扑克音效、回归测试和更新记录。")
+    print("棋牌多合一 2.1.0 (19)，已生成五款游戏、象棋与扑克音效、回归测试和更新记录。")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default=str(Path(__file__).resolve().parent / "generated-app"))
+    parser.add_argument("--coexist", action="store_true", help="生成独立包名的共存版")
     args = parser.parse_args()
-    generate(args.output)
+    generate(args.output, coexist=args.coexist)
